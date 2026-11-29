@@ -26,7 +26,6 @@ import {
 
 import { AdminAnalyticsShellComponent } from './admin-analytics-shell/admin-analytics-shell.component';
 import { CurriculumStudioComponent } from './curriculum-studio/curriculum-studio.component';
-import { AssessmentStudioComponent } from './assessment-studio/assessment-studio.component';
 import { InteractiveGradingStudioComponent } from './interactive-grading-studio/interactive-grading-studio.component';
 import { StudentsSubscriptionsDevicesComponent } from './students-subscriptions-devices/students-subscriptions-devices.component';
 import { LeadsAndLandingCmsComponent } from './leads-and-landing-cms/leads-and-landing-cms.component';
@@ -68,7 +67,6 @@ import {
     AdminSecuritySettingsModalComponent,
     AdminConfirmDialogComponent,
     CurriculumStudioComponent,
-    AssessmentStudioComponent,
     InteractiveGradingStudioComponent,
     StudentsSubscriptionsDevicesComponent,
     LeadsAndLandingCmsComponent
@@ -90,8 +88,8 @@ export class SuperAdminDashboardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewTransition = inject(ViewTransitionService);
 
-  // Active navigation tab (defaults directly to assessments per teacher workflow)
-  readonly activeTab = signal<AdminTab>('assessments');
+  // Active navigation tab (defaults directly to unified curriculum & assessments studio)
+  readonly activeTab = signal<AdminTab>('curriculum');
   readonly isSidebarCollapsed = signal<boolean>(false);
   readonly isLoading = signal<boolean>(false);
   readonly toastMessage = signal<{ text: string; type: 'success' | 'warning' | 'error' } | null>(null);
@@ -111,6 +109,8 @@ export class SuperAdminDashboardComponent implements OnInit {
   readonly selectedTerm = signal<AcademicTermCode>('TERM_1');
   readonly activeGrades = signal<string[]>([]);
   readonly unitsList = signal<UnitPackageAdminItem[]>([]);
+  readonly gradeAssessmentsList = signal<AssessmentAdminItem[]>([]);
+  private lastGradeAssessmentsScope = '';
 
   // Grading, Students, Devices, Leads & CMS State
   readonly pendingGrading = signal<PendingEssayGrading[]>([]);
@@ -179,7 +179,6 @@ export class SuperAdminDashboardComponent implements OnInit {
     const validTabs: AdminTab[] = [
       'analytics',
       'curriculum',
-      'assessments',
       'grading',
       'students',
       'leads_cms'
@@ -221,6 +220,7 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.fetchActiveGrades(savedGrade);
     this.fetchRealAtlasData();
     this.fetchCurriculumUnits();
+    this.fetchGradeAssessments();
     this.fetchLeads();
     this.fetchCmsConfig();
     this.notificationsService.fetchNotifications();
@@ -256,10 +256,19 @@ export class SuperAdminDashboardComponent implements OnInit {
     if (cachedUnits && cachedUnits.length > 0) {
       this.unitsList.set(cachedUnits);
     }
+    const gradeAssessmentsKey = this.currentGradeAssessmentsCacheKey();
+    const cachedGradeAssessments = this.swrCache.get<AssessmentAdminItem[]>(gradeAssessmentsKey);
+    if (cachedGradeAssessments && cachedGradeAssessments.length > 0) {
+      this.gradeAssessmentsList.set(cachedGradeAssessments);
+    }
   }
 
   private currentUnitsCacheKey(): string {
     return `admin_units_${this.selectedCurriculum()}_${this.selectedGrade()}_${this.selectedTerm()}`;
+  }
+
+  private currentGradeAssessmentsCacheKey(): string {
+    return `admin_grade_assessments_${this.selectedCurriculum()}_${this.selectedGrade()}`;
   }
 
   fetchActiveGrades(savedGrade?: string): void {
@@ -273,6 +282,7 @@ export class SuperAdminDashboardComponent implements OnInit {
         const matchedActive = track?.grades.find((g) => active.includes(g.code))?.code || active[0];
         this.selectedGrade.set(matchedActive);
         this.fetchCurriculumUnits();
+        this.fetchGradeAssessments();
       }
     });
   }
@@ -343,6 +353,35 @@ export class SuperAdminDashboardComponent implements OnInit {
           });
         }
       });
+  }
+
+  fetchGradeAssessments(): void {
+    const reqCurr = this.selectedCurriculum();
+    const reqGrade = this.selectedGrade();
+    if (!reqGrade) return;
+
+    const scopeKey = `${reqCurr}_${reqGrade}`;
+    const scopeChanged = this.lastGradeAssessmentsScope !== scopeKey;
+    this.lastGradeAssessmentsScope = scopeKey;
+
+    const cacheKey = this.currentGradeAssessmentsCacheKey();
+    const cached = this.swrCache.get<AssessmentAdminItem[]>(cacheKey);
+    if (cached) {
+      this.gradeAssessmentsList.set(cached);
+    } else if (scopeChanged) {
+      this.gradeAssessmentsList.set([]);
+    }
+
+    this.dataService.fetchGradeAssessments(reqCurr, reqGrade).subscribe((mapped) => {
+      if (mapped === null) {
+        return;
+      }
+      if (this.selectedCurriculum() !== reqCurr || this.selectedGrade() !== reqGrade) {
+        return;
+      }
+      this.gradeAssessmentsList.set(mapped);
+      this.swrCache.set(cacheKey, mapped);
+    });
   }
 
   fetchLeads(): void {
@@ -514,6 +553,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       }
     }
     this.fetchCurriculumUnits();
+    this.fetchGradeAssessments();
   }
 
   onGradeChanged(grade: string): void {
@@ -524,6 +564,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       } catch {}
     }
     this.fetchCurriculumUnits();
+    this.fetchGradeAssessments();
   }
 
   onTermChanged(term: AcademicTermCode): void {
@@ -534,6 +575,7 @@ export class SuperAdminDashboardComponent implements OnInit {
       } catch {}
     }
     this.fetchCurriculumUnits();
+    this.fetchGradeAssessments();
   }
 
   onUnitUpdated(updated: UnitPackageAdminItem): void {
@@ -567,11 +609,16 @@ export class SuperAdminDashboardComponent implements OnInit {
     this.unitsList.update((list) => {
       const updated = list.map((u) => {
         const exists = (u.assessments || []).some((a) => a.id === asm.id);
-        const updatedAssessments = exists
-          ? u.assessments.map((a) => (a.id === asm.id ? asm : a))
-          : u.id === asm.unitId
-            ? [...(u.assessments || []), asm]
-            : u.assessments || [];
+        let updatedAssessments: AssessmentAdminItem[];
+        if (asm.unitId && u.id === asm.unitId) {
+          updatedAssessments = exists
+            ? u.assessments.map((a) => (a.id === asm.id ? asm : a))
+            : [...(u.assessments || []), asm];
+        } else if (exists) {
+          updatedAssessments = u.assessments.filter((a) => a.id !== asm.id);
+        } else {
+          updatedAssessments = u.assessments || [];
+        }
         const updatedLectures = (u.lectures || []).map((l) => {
           const hasThisAsm = updatedAssessments.find((a) => a.lectureId === l.id);
           return {
@@ -581,6 +628,43 @@ export class SuperAdminDashboardComponent implements OnInit {
           };
         });
         return { ...u, lectures: updatedLectures, assessments: updatedAssessments };
+      });
+      this.swrCache.set(this.currentUnitsCacheKey(), updated);
+      return updated;
+    });
+
+    this.gradeAssessmentsList.update((list) => {
+      const isGradeLevel = !asm.unitId || !!asm.isPlacementTest;
+      const exists = list.some((a) => a.id === asm.id);
+      let updated: AssessmentAdminItem[];
+      if (isGradeLevel) {
+        updated = exists ? list.map((a) => (a.id === asm.id ? asm : a)) : [asm, ...list];
+      } else {
+        updated = exists ? list.filter((a) => a.id !== asm.id) : list;
+      }
+      this.swrCache.set(this.currentGradeAssessmentsCacheKey(), updated);
+      return updated;
+    });
+  }
+
+  onAssessmentDeleted(assessmentId: string): void {
+    this.gradeAssessmentsList.update((list) => {
+      const remaining = list.filter((a) => a.id !== assessmentId);
+      this.swrCache.set(this.currentGradeAssessmentsCacheKey(), remaining);
+      return remaining;
+    });
+
+    this.unitsList.update((list) => {
+      const hasInUnits = list.some((u) => (u.assessments || []).some((a) => a.id === assessmentId));
+      if (!hasInUnits) return list;
+      const updated = list.map((u) => {
+        const filtered = (u.assessments || []).filter((a) => a.id !== assessmentId);
+        const updatedLectures = (u.lectures || []).map((l) =>
+          l.assessmentId === assessmentId
+            ? { ...l, hasAssessment: false, assessmentId: undefined }
+            : l
+        );
+        return { ...u, lectures: updatedLectures, assessments: filtered };
       });
       this.swrCache.set(this.currentUnitsCacheKey(), updated);
       return updated;

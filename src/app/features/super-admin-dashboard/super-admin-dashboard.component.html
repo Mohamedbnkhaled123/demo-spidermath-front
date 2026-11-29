@@ -98,6 +98,7 @@
           @defer (on immediate) {
             <app-curriculum-studio
               [units]="unitsList()"
+              [gradeAssessments]="gradeAssessmentsList()"
               [selectedCurriculum]="selectedCurriculum()"
               [selectedGrade]="selectedGrade()"
               [selectedTerm]="selectedTerm()"
@@ -111,19 +112,7 @@
               (unitDeleted)="onUnitDeleted($event)"
               (unitCreated)="onUnitCreated($event)"
               (assessmentSaved)="onAssessmentSaved($event)"
-              (toastTriggered)="triggerToast($event.text, $event.type)"
-            />
-          } @placeholder {
-            <div class="p-6 rounded-3xl border border-surface-border bg-surface-card min-h-[420px] flex items-center justify-center">
-              <div class="w-8 h-8 rounded-full border-2 border-brand-primary border-t-transparent animate-spin"></div>
-            </div>
-          }
-        }
-
-        <!-- TAB 2b: Dedicated Assessment & Exam Studio -->
-        @case ('assessments') {
-          @defer (on immediate) {
-            <app-assessment-studio
+              (assessmentDeleted)="onAssessmentDeleted($event)"
               (toastTriggered)="triggerToast($event.text, $event.type)"
             />
           } @placeholder {

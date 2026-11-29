@@ -14,6 +14,9 @@
 .DS_Store
 Thumbs.db
 
+# Graphify local knowledge graph
+graphify-out/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

@@ -112,6 +112,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   // Inputs
   readonly units = input.required<UnitPackageAdminItem[]>();
+  readonly gradeAssessments = input<AssessmentAdminItem[]>([]);
   readonly selectedCurriculum = input.required<CurriculumCode>();
   readonly selectedGrade = input.required<string>();
   readonly selectedTerm = input.required<AcademicTermCode>();
@@ -127,6 +128,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly unitDeleted = output<string>();
   readonly unitCreated = output<Partial<UnitPackageAdminItem>>();
   readonly assessmentSaved = output<AssessmentAdminItem>();
+  readonly assessmentDeleted = output<string>();
   readonly toastTriggered = output<{ text: string; type: 'success' | 'warning' | 'error' }>();
 
   // Reordering States
@@ -209,6 +211,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     isScheduled?: boolean;
     availableFrom?: string | null;
     availableUntil?: string | null;
+    isPlacementTest?: boolean;
   }>({
     titleAr: '',
     type: 'QUIZ',
@@ -225,7 +228,19 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     module2TimeMinutes: 35,
     isScheduled: false,
     availableFrom: null,
-    availableUntil: null
+    availableUntil: null,
+    isPlacementTest: false
+  });
+
+  readonly createModalSubtitle = computed<string | null>(() => {
+    const unit = this.activeUnitForAssessment();
+    if (unit) return unit.titleAr;
+    const isAr = this.langService.isArabic();
+    const grade = this.selectedGrade();
+    if (this.newAssessmentForm().isPlacementTest) {
+      return isAr ? `اختبار تحديد المستوى — ${grade}` : `Placement Test — ${grade}`;
+    }
+    return isAr ? `كويز عام للصف — ${grade}` : `General Grade Quiz — ${grade}`;
   });
 
   readonly createModalFormValue = computed<AssessmentSettingsFormValue>(() => {
@@ -251,7 +266,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       availableUntil: f.availableUntil ?? null,
       calculatorType: f.calculatorType,
       referenceSheetUrl: f.referenceSheetUrl,
-      isPlacementTest: false,
+      isPlacementTest: !unit && !!f.isPlacementTest,
       requiresTeacherReview: f.requiresTeacherReview,
       xpReward: f.xpReward
     };
@@ -299,6 +314,33 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   readonly gradeOptions = computed<IGradeOption[]>(() =>
     this.gradesStore.getGradeOptionsForCurriculum(this.selectedCurriculum())
   );
+
+  // General Quizzes (grade-scoped, term-scoped when curriculum has terms, not tied to a unit or placement)
+  readonly generalQuizzes = computed<AssessmentAdminItem[]>(() => {
+    const curr = this.selectedCurriculum();
+    const grade = this.selectedGrade();
+    const term = this.selectedTerm();
+    const hasTerms = this.currentCurriculumHasTerms();
+    return (this.gradeAssessments() || []).filter((asm) => {
+      if (asm.unitId || asm.isPlacementTest) return false;
+      if (asm.curriculum && asm.curriculum !== curr) return false;
+      if (asm.gradeLevel && asm.gradeLevel !== grade) return false;
+      if (hasTerms && asm.term && asm.term !== 'ALL_TERMS' && asm.term !== term) return false;
+      return true;
+    });
+  });
+
+  // Placement Tests (filtered strictly by Curriculum + Grade regardless of Term)
+  readonly placementTests = computed<AssessmentAdminItem[]>(() => {
+    const curr = this.selectedCurriculum();
+    const grade = this.selectedGrade();
+    return (this.gradeAssessments() || []).filter((asm) => {
+      if (!asm.isPlacementTest) return false;
+      if (asm.curriculum && asm.curriculum !== curr) return false;
+      if (asm.gradeLevel && asm.gradeLevel !== grade) return false;
+      return true;
+    });
+  });
 
   // Direct Signal References to AssessmentEditorStore
   readonly isAssessmentEditorOpen = this.editorStore.isEditorOpen;
@@ -400,6 +442,48 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       this.previewAssessment.set(asm);
       this.isPreviewModalOpen.set(true);
     });
+  }
+
+  openAssessmentPreview(asm: AssessmentAdminItem): void {
+    this.openPreviewModal(this.toAssessmentItem(asm));
+  }
+
+  formatScheduleDateTime(iso?: string | null): string {
+    if (!iso) return '';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    return parsed.toLocaleString(this.langService.isArabic() ? 'ar-EG' : 'en-US', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    });
+  }
+
+  formatScheduleBadge(asm: AssessmentAdminItem): string {
+    const isAr = this.langService.isArabic();
+    const from = asm.availableFrom ? this.formatScheduleDateTime(asm.availableFrom) : '';
+    const until = asm.availableUntil ? this.formatScheduleDateTime(asm.availableUntil) : '';
+    if (from && until) {
+      return isAr ? `مجدول: ${from} ← ${until}` : `Scheduled: ${from} → ${until}`;
+    }
+    if (from) {
+      return isAr ? `يفتح: ${from}` : `Opens: ${from}`;
+    }
+    if (until) {
+      return isAr ? `يُغلق: ${until}` : `Closes: ${until}`;
+    }
+    return isAr ? 'مجدول' : 'Scheduled';
+  }
+
+  getScheduleTooltip(asm: AssessmentAdminItem): string {
+    const isAr = this.langService.isArabic();
+    const parts: string[] = [];
+    if (asm.availableFrom) {
+      parts.push(`${isAr ? 'موعد البدء:' : 'Opens:'} ${this.formatScheduleDateTime(asm.availableFrom)}`);
+    }
+    if (asm.availableUntil) {
+      parts.push(`${isAr ? 'موعد الإغلاق:' : 'Closes:'} ${this.formatScheduleDateTime(asm.availableUntil)}`);
+    }
+    return parts.join(' • ');
   }
 
   closePreviewModal(): void {
@@ -1234,7 +1318,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       module2TimeMinutes: 35,
       isScheduled: false,
       availableFrom: null,
-      availableUntil: null
+      availableUntil: null,
+      isPlacementTest: false
     });
     this.isCreateAssessmentModalOpen.set(true);
   }
@@ -1259,29 +1344,78 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       module2TimeMinutes: 35,
       isScheduled: false,
       availableFrom: null,
-      availableUntil: null
+      availableUntil: null,
+      isPlacementTest: false
+    });
+    this.isCreateAssessmentModalOpen.set(true);
+  }
+
+  openCreatePlacementTestModal(): void {
+    this.activeUnitForAssessment.set(null);
+    this.createErrorMessage.set(null);
+    this.isRefSheetActiveInCreateAssessment.set(false);
+    this.newAssessmentForm.set({
+      titleAr: '',
+      type: 'COMPREHENSIVE_EXAM',
+      durationMinutes: 45,
+      passPercentage: 60,
+      maxAttempts: 1,
+      calculatorType: 'NONE',
+      xpReward: 0,
+      referenceSheetUrl: null,
+      requiresTeacherReview: false,
+      lectureId: null,
+      isMultiModule: false,
+      module1TimeMinutes: 35,
+      module2TimeMinutes: 35,
+      isScheduled: false,
+      availableFrom: null,
+      availableUntil: null,
+      isPlacementTest: true
     });
     this.isCreateAssessmentModalOpen.set(true);
   }
 
   onCreateModalFormChange(next: AssessmentSettingsFormValue): void {
+    const prev = this.newAssessmentForm();
+    const isStandalone = !this.activeUnitForAssessment();
+    let nextIsPlacement = isStandalone && !!next.isPlacementTest;
+    let nextType = next.assessmentType;
+    let nextRequiresTeacherReview = next.requiresTeacherReview;
+    let nextXpReward = next.xpReward ?? null;
+    let nextMaxAttempts = next.maxAttempts;
+
+    if (nextType === 'HOMEWORK' && !nextIsPlacement) {
+      nextIsPlacement = false;
+    } else if (nextIsPlacement && !prev.isPlacementTest) {
+      if (nextType === 'HOMEWORK') {
+        nextType = 'COMPREHENSIVE_EXAM';
+        nextRequiresTeacherReview = false;
+        if (nextMaxAttempts === 5) nextMaxAttempts = 1;
+      }
+      if (nextXpReward === null || nextXpReward === undefined) {
+        nextXpReward = 0;
+      }
+    }
+
     this.newAssessmentForm.set({
       titleAr: next.titleAr,
-      type: next.assessmentType,
+      type: nextType,
       durationMinutes: next.durationMinutes,
       passPercentage: next.passPercentage,
-      maxAttempts: next.maxAttempts,
+      maxAttempts: nextMaxAttempts,
       calculatorType: next.calculatorType,
-      xpReward: next.xpReward ?? null,
+      xpReward: nextXpReward,
       referenceSheetUrl: next.referenceSheetUrl,
-      requiresTeacherReview: next.requiresTeacherReview,
+      requiresTeacherReview: nextRequiresTeacherReview,
       lectureId: next.lectureId,
       isMultiModule: next.isMultiModule,
       module1TimeMinutes: next.module1TimeMinutes,
       module2TimeMinutes: next.module2TimeMinutes,
       isScheduled: next.isScheduled,
       availableFrom: next.availableFrom,
-      availableUntil: next.availableUntil
+      availableUntil: next.availableUntil,
+      isPlacementTest: nextIsPlacement
     });
   }
 
@@ -1292,7 +1426,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       durationMinutes: type === 'HOMEWORK' ? 60 : type === 'COMPREHENSIVE_EXAM' ? 45 : 20,
       maxAttempts: type === 'HOMEWORK' ? 5 : prev.type === 'HOMEWORK' ? 3 : (prev.maxAttempts ?? 3),
       requiresTeacherReview: type === 'HOMEWORK' ? true : prev.requiresTeacherReview,
-      isMultiModule: type === 'HOMEWORK' ? false : prev.isMultiModule
+      isMultiModule: type === 'HOMEWORK' ? false : prev.isMultiModule,
+      isPlacementTest: type === 'HOMEWORK' ? false : prev.isPlacementTest
     }));
   }
 
@@ -1333,7 +1468,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       this.toastTriggered.emit({ text: msg, type: 'error' });
       return;
     }
-    if (form.xpReward === null || form.xpReward === undefined || form.xpReward < 0) {
+    const isPlacement = !unit && !!form.isPlacementTest;
+    const resolvedXpReward =
+      isPlacement && (form.xpReward === null || form.xpReward === undefined)
+        ? 0
+        : form.xpReward;
+    if (resolvedXpReward === null || resolvedXpReward === undefined || resolvedXpReward < 0) {
       this.createErrorMessage.set('أدخل نقاط XP للتقييم');
       this.toastTriggered.emit({ text: 'أدخل نقاط XP للتقييم', type: 'warning' });
       return;
@@ -1368,7 +1508,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       untilIso = untilDate ? untilDate.toISOString() : null;
     }
 
-    const isHw = form.type === 'HOMEWORK';
+    const isHw = !isPlacement && form.type === 'HOMEWORK';
+    const computedType: 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM' = isHw
+      ? 'HOMEWORK'
+      : isPlacement
+        ? 'COMPREHENSIVE_EXAM'
+        : form.type;
     const isMultiMod = !isHw && !!form.isMultiModule;
     const mod1Time = isMultiMod ? Number(form.module1TimeMinutes) || 35 : null;
     const mod2Time = isMultiMod ? Number(form.module2TimeMinutes) || 35 : null;
@@ -1378,16 +1523,19 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     const passPercentage = form.passPercentage ?? 60;
     const maxAttempts = form.maxAttempts ?? (isHw ? 5 : 3);
     const requiresTeacherReview = isHw ? true : !!form.requiresTeacherReview;
+    const scopedCurriculum = unit ? unit.curriculum : this.selectedCurriculum();
+    const scopedGrade = unit ? unit.gradeLevel : this.selectedGrade();
+    const scopedTerm = unit ? unit.term : this.selectedTerm();
 
     const payload = {
       unit_package_id: unit ? unit.id : null,
       ...(unit ? { lecture_id: form.lectureId || null } : {}),
-      curriculum: unit ? unit.curriculum : this.selectedCurriculum(),
-      grade_level: unit ? unit.gradeLevel : this.selectedGrade(),
-      academic_term: unit ? unit.term : this.selectedTerm(),
+      curriculum: scopedCurriculum,
+      grade_level: scopedGrade,
+      academic_term: scopedTerm,
       title_ar: form.titleAr.trim(),
       title_en: form.titleAr.trim(),
-      assessment_type: form.type,
+      assessment_type: computedType,
       time_limit_minutes: computedDuration,
       duration_minutes: computedDuration,
       is_multi_module: isMultiMod,
@@ -1400,7 +1548,8 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       reference_sheet_url: form.referenceSheetUrl || null,
       available_from: fromIso,
       available_until: untilIso,
-      xp_reward: Number(form.xpReward),
+      xp_reward: Number(resolvedXpReward),
+      is_placement_test: isPlacement,
       is_published: true,
       requires_teacher_review: requiresTeacherReview,
       questions: []
@@ -1417,9 +1566,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           id: newAsmId,
           unitId: unit ? unit.id : '',
           lectureId: unit ? form.lectureId || null : null,
+          curriculum: scopedCurriculum,
+          gradeLevel: scopedGrade,
+          term: scopedTerm,
           titleAr: form.titleAr.trim(),
           titleEn: form.titleAr.trim(),
-          type: form.type,
+          type: computedType,
           calculatorType: form.calculatorType,
           durationMinutes: computedDuration,
           isMultiModule: isMultiMod,
@@ -1431,8 +1583,9 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
           availableFrom: fromIso,
           availableUntil: untilIso,
           isPublished: true,
-          isPlacementTest: false,
-          xpReward: form.xpReward,
+          isPlacementTest: isPlacement,
+          isFree: !!(created?.is_free ?? created?.isFree),
+          xpReward: resolvedXpReward,
           referenceSheetUrl: form.referenceSheetUrl || null,
           requiresTeacherReview,
           submissionsCount: 0,
@@ -1461,7 +1614,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
         this.isCreateAssessmentModalOpen.set(false);
         if (!unit) {
           this.assessmentSaved.emit(newAsm);
-          this.toastTriggered.emit({ text: 'تم إنشاء الكويز', type: 'success' });
+          this.toastTriggered.emit({
+            text: isPlacement
+              ? this.langService.isArabic()
+                ? 'تم إنشاء اختبار تحديد المستوى'
+                : 'Placement test created'
+              : this.langService.isArabic()
+                ? 'تم إنشاء الكويز العام'
+                : 'General quiz created',
+            type: 'success'
+          });
+          this.openAssessmentEditor(newAsm);
           return;
         }
         const updatedLectures = form.lectureId
@@ -1486,6 +1649,117 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
     });
   }
 
+  toggleAssessmentFree(
+    asm: AssessmentAdminItem,
+    unit: UnitPackageAdminItem | null = null,
+    event?: Event
+  ): void {
+    event?.stopPropagation();
+    if (asm.type === 'HOMEWORK') {
+      this.toastTriggered.emit({
+        text: this.langService.isArabic()
+          ? 'الواجب للمشتركين فقط'
+          : 'Homework is private for subscribed students',
+        type: 'warning'
+      });
+      return;
+    }
+
+    const previousStatus = !!asm.isFree;
+    const newStatus = !previousStatus;
+    const applyState = (nextFree: boolean): void => {
+      if (unit) {
+        const latestUnit = (this.units() || []).find((u) => u.id === unit.id) || unit;
+        const latestAsm = (latestUnit.assessments || []).find((a) => a.id === asm.id) || asm;
+        const updatedAsm: AssessmentAdminItem = { ...latestAsm, isFree: nextFree };
+        this.unitUpdated.emit({
+          ...latestUnit,
+          assessments: (latestUnit.assessments || []).map((a) => (a.id === asm.id ? updatedAsm : a))
+        });
+      } else {
+        const latestAsm = (this.gradeAssessments() || []).find((a) => a.id === asm.id) || asm;
+        this.assessmentSaved.emit({ ...latestAsm, isFree: nextFree });
+      }
+    };
+
+    applyState(newStatus);
+
+    this.assessmentStudioService.toggleFree(asm.id).subscribe({
+      next: (res) => {
+        this.assessmentStudioService.invalidateAllCaches();
+        const serverFree =
+          res?.data?.is_free !== undefined
+            ? !!res.data.is_free
+            : res?.data?.isFree !== undefined
+              ? !!res.data.isFree
+              : newStatus;
+        if (serverFree !== newStatus) {
+          applyState(serverFree);
+        }
+        const text =
+          res?.message ||
+          (serverFree
+            ? this.langService.isArabic()
+              ? 'الكويز متاح مجاناً'
+              : 'Quiz is now free'
+            : this.langService.isArabic()
+              ? 'الكويز للمشتركين فقط'
+              : 'Quiz is private for subscribers');
+        this.toastTriggered.emit({ text, type: 'success' });
+      },
+      error: (err) => {
+        applyState(previousStatus);
+        const errMsg = this.assessmentStudioService.extractHttpError(
+          err,
+          this.langService.isArabic()
+            ? 'تعذر تعديل حالة إتاحة التقييم'
+            : 'Failed to update assessment free status',
+          this.langService.isArabic()
+        );
+        this.toastTriggered.emit({ text: errMsg, type: 'error' });
+      }
+    });
+  }
+
+  deleteStandaloneAssessment(asm: AssessmentAdminItem): void {
+    const asmTitle = asm.titleAr || '';
+    this.openConfirm(
+      this.langService.isArabic() ? 'حذف التقييم' : 'Delete Assessment',
+      this.langService.isArabic()
+        ? `هل أنتِ متأكدة من حذف "${asmTitle}" نهائياً؟ سيتم حذف جميع الأسئلة والتسليمات المرتبطة به.`
+        : `Are you sure you want to permanently delete "${asmTitle}"?`,
+      () => {
+        this.http.delete(`/api/v1/admin/assessments/${asm.id}`).subscribe({
+          next: () => {
+            this.assessmentStudioService.invalidateAllCaches();
+            this.draftService.deleteDraft(asm.id).catch(() => {});
+            void this.aiExtractionSessionService.deleteSession(asm.id);
+            if (
+              this.pendingDraft()?.draftId === asm.id ||
+              this.pendingDraft()?.assessmentId === asm.id
+            ) {
+              this.pendingDraft.set(null);
+            }
+            this.assessmentDeleted.emit(asm.id);
+            this.toastTriggered.emit({
+              text: this.langService.isArabic() ? 'تم حذف التقييم بنجاح' : 'Assessment deleted successfully',
+              type: 'warning'
+            });
+          },
+          error: (err) => {
+            this.toastTriggered.emit({
+              text: err?.error?.error?.message || err?.error?.message || 'تعذر حذف التقييم',
+              type: 'error'
+            });
+          }
+        });
+      },
+      true,
+      this.langService.isArabic() ? 'نعم، احذف التقييم' : 'Yes, Delete',
+      this.langService.isArabic() ? 'إلغاء' : 'Cancel'
+    );
+  }
+
   deleteAssessment(unit: UnitPackageAdminItem, assessmentId: string): void {
     const asmTitle = unit.assessments.find((a) => a.id === assessmentId)?.titleAr || '';
     this.openConfirm(
@@ -1502,7 +1776,12 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
             );
             this.draftService.deleteDraft(assessmentId).catch(() => {});
             void this.aiExtractionSessionService.deleteSession(assessmentId);
-            this.pendingDraft.set(null);
+            if (
+              this.pendingDraft()?.draftId === assessmentId ||
+              this.pendingDraft()?.assessmentId === assessmentId
+            ) {
+              this.pendingDraft.set(null);
+            }
             this.unitUpdated.emit({
               ...unit,
               lectures: updatedLectures,
@@ -1603,7 +1882,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   async checkForPendingDrafts(): Promise<void> {
     try {
       const latest = await this.draftService.getLatestDraft();
-      if (latest && (!latest.studioContext || latest.studioContext === 'CURRICULUM_STUDIO')) {
+      if (latest) {
         this.pendingDraft.set(latest);
       }
     } catch (err) {
@@ -1613,21 +1892,27 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
 
   restoreDraft(draft: AssessmentDraft): void {
     const targetId = draft.assessmentId || draft.draftId;
-    let existingExtractionSource: IAssessmentExtractionSource | null = null;
+    let existingAsm: AssessmentAdminItem | undefined;
     for (const unit of this.units() || []) {
       const found = (unit.assessments || []).find((a) => a.id === targetId);
-      if (found?.extractionSource) {
-        existingExtractionSource = found.extractionSource;
+      if (found) {
+        existingAsm = found;
         break;
       }
     }
+    if (!existingAsm) {
+      existingAsm = (this.gradeAssessments() || []).find((a) => a.id === targetId);
+    }
     const baseItem: AssessmentAdminItem = {
       id: targetId,
-      unitId: draft.unitId || '',
-      lectureId: draft.lectureId || null,
+      unitId: draft.unitId || existingAsm?.unitId || '',
+      lectureId: draft.lectureId !== undefined ? draft.lectureId : (existingAsm?.lectureId ?? null),
+      curriculum: draft.curriculum || existingAsm?.curriculum || this.selectedCurriculum(),
+      gradeLevel: draft.gradeLevel || existingAsm?.gradeLevel || this.selectedGrade(),
+      term: draft.term || existingAsm?.term || this.selectedTerm(),
       titleAr: draft.titleAr || '',
       titleEn: draft.titleEn || '',
-      type: (draft.assessmentType as any) || 'QUIZ',
+      type: (draft.assessmentType as any) || existingAsm?.type || 'QUIZ',
       calculatorType: draft.calculatorType || 'NONE',
       durationMinutes: draft.durationMinutes || 20,
       isMultiModule: !!draft.isMultiModule,
@@ -1638,10 +1923,13 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       isScheduled: !!draft.isScheduled,
       availableFrom: draft.availableFrom ?? null,
       availableUntil: draft.availableUntil ?? null,
+      isPublished: existingAsm?.isPublished ?? true,
       isPlacementTest: !!draft.isPlacementTest,
-      submissionsCount: 0,
+      isFree: existingAsm?.isFree ?? false,
+      xpReward: existingAsm?.xpReward ?? null,
+      submissionsCount: existingAsm?.submissionsCount ?? 0,
       referenceSheetUrl: draft.referenceSheetUrl || null,
-      extractionSource: existingExtractionSource,
+      extractionSource: existingAsm?.extractionSource || null,
       requiresTeacherReview: !!draft.requiresTeacherReview,
       questions: (draft.questions || []).map((q, idx) => ({
         id: q.id || `q_${idx}`,
@@ -1682,15 +1970,17 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   private toAssessmentItem(asm: AssessmentAdminItem): AssessmentItem {
+    const resolvedTerm: AcademicTermCode =
+      asm.term && asm.term !== 'ALL_TERMS' ? asm.term : this.selectedTerm();
     return {
       id: asm.id,
       unitId: asm.unitId || null,
       lectureId: asm.lectureId ?? null,
       titleAr: asm.titleAr || '',
       titleEn: asm.titleEn || asm.titleAr || '',
-      curriculum: this.selectedCurriculum(),
-      gradeLevel: this.selectedGrade(),
-      term: this.selectedTerm(),
+      curriculum: asm.curriculum || this.selectedCurriculum(),
+      gradeLevel: asm.gradeLevel || this.selectedGrade(),
+      term: resolvedTerm,
       calculatorType: asm.calculatorType || 'NONE',
       referenceSheetUrl: asm.referenceSheetUrl || null,
       extractionSource: asm.extractionSource || null,
@@ -1706,6 +1996,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       totalPoints: (asm.questions || []).reduce((sum, q) => sum + (q.points || 1), 0),
       isPublished: asm.isPublished ?? true,
       isPlacementTest: !!asm.isPlacementTest,
+      isFree: !!asm.isFree,
       assessmentType: asm.type || 'QUIZ',
       type: asm.type || 'QUIZ',
       xpReward: asm.xpReward ?? null,
@@ -1720,6 +2011,9 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       id: asm.id,
       unitId: asm.unitId || '',
       lectureId: asm.lectureId ?? null,
+      curriculum: asm.curriculum,
+      gradeLevel: asm.gradeLevel,
+      term: asm.term,
       titleAr: asm.titleAr || '',
       titleEn: asm.titleEn || '',
       type: (asm.type || asm.assessmentType || 'QUIZ') as 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM',
@@ -1735,6 +2029,7 @@ export class CurriculumStudioComponent implements OnInit, OnDestroy {
       availableUntil: asm.availableUntil ?? null,
       isPublished: asm.isPublished ?? true,
       isPlacementTest: !!asm.isPlacementTest,
+      isFree: !!asm.isFree,
       xpReward: asm.xpReward ?? null,
       referenceSheetUrl: asm.referenceSheetUrl || null,
       extractionSource: asm.extractionSource || null,

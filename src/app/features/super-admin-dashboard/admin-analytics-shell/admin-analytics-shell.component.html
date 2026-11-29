@@ -34,7 +34,6 @@
           @switch (activeTab()) {
             @case ('analytics') { {{ langService.isArabic() ? 'الإحصائيات' : 'Analytics' }} }
             @case ('curriculum') { {{ langService.isArabic() ? 'المناهج' : 'Curricula' }} }
-            @case ('assessments') { {{ langService.isArabic() ? 'الامتحانات' : 'Exams' }} }
             @case ('grading') { {{ langService.isArabic() ? 'التصحيح' : 'Grading' }} }
             @case ('students') { {{ langService.isArabic() ? 'الطلاب' : 'Students' }} }
             @case ('leads_cms') { {{ langService.isArabic() ? 'المحتوى' : 'CMS' }} }
@@ -91,7 +90,7 @@
   @if (!isToolbarCollapsed()) {
     <div id="mobile-admin-toolbar-content" class="animate-fade-in">
       <!-- Responsive Grid Tab Bar (No horizontal scrolling, cleanly stacked on mobile) -->
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2.5 text-xs font-bold w-full">
+      <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 pt-2.5 text-xs font-bold w-full">
         <button
           type="button"
           (click)="selectTab('analytics')"
@@ -120,21 +119,6 @@
         >
           <app-icon name="book-open" [size]="14" />
           <span class="truncate">{{ langService.isArabic() ? 'المناهج' : 'Curricula' }}</span>
-        </button>
-
-        <button
-          type="button"
-          (click)="selectTab('assessments')"
-          class="px-2 py-2 rounded-xl transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 w-full min-w-0 text-[11px] sm:text-xs"
-          [class.btn-gold-metallic]="activeTab() === 'assessments'"
-          [class.text-slate-950]="activeTab() === 'assessments'"
-          [class.bg-surface-bg]="activeTab() !== 'assessments'"
-          [class.text-text-secondary]="activeTab() !== 'assessments'"
-          [class.border]="activeTab() !== 'assessments'"
-          [class.border-surface-border]="activeTab() !== 'assessments'"
-        >
-          <app-icon name="award" [size]="14" />
-          <span class="truncate">{{ langService.isArabic() ? 'الامتحانات' : 'Exams' }}</span>
         </button>
 
         <button

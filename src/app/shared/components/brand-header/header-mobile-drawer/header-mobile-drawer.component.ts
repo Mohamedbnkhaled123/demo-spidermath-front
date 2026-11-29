@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { AppIconComponent } from '../../app-icon/app-icon.component';
 import { ClickOutsideDirective } from '../../../directives/click-outside.directive';
-import { AuthService } from '../../../../core/auth/auth.service';
+import { AuthService, UserRole } from '../../../../core/auth/auth.service';
 import { LangService } from '../../../../core/seo-theme-i18n/lang.service';
 import { ThemeService } from '../../../../core/seo-theme-i18n/theme.service';
 import type { IHeaderActivePortal } from '../header-auth-controls/header-auth-controls.component';
@@ -30,5 +30,6 @@ export class HeaderMobileDrawerComponent {
   readonly toggleThemeRequested = output<void>();
   readonly toggleNotificationsRequested = output<void>();
   readonly navigateSectionRequested = output<string>();
+  readonly switchRoleRequested = output<UserRole>();
   readonly logoutRequested = output<void>();
 }

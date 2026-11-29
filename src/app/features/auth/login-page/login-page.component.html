@@ -1,437 +1,86 @@
-<div class="login-page-container min-h-screen py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden flex flex-col justify-center">
+<div class="min-h-[calc(100dvh-5rem)] flex items-center justify-center px-4 py-10 sm:py-16">
+  <div class="w-full max-w-2xl rounded-3xl spider-rim-glass-card p-6 sm:p-10 shadow-2xl space-y-8">
+    <!-- Header -->
+    <div class="text-center space-y-3">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-brand-gold/10 border border-brand-gold/30 flex items-center justify-center shadow-gold-glow">
+        <img
+          src="/assets/branding/spider-mascot-nav-v3.webp?v=12"
+          alt="Spider Math"
+          width="48"
+          height="48"
+          class="w-12 h-12 object-contain"
+        />
+      </div>
 
-  <!-- Background Cyber Math Glows -->
-  <div class="pointer-events-none absolute -top-40 right-1/4 w-[500px] h-[500px] bg-brand-primary/10 rounded-full blur-[140px]"></div>
-  <div class="pointer-events-none absolute -bottom-40 left-1/4 w-[500px] h-[500px] bg-brand-secondary/15 rounded-full blur-[150px]"></div>
-
-  <div class="max-w-7xl mx-auto w-full relative z-10">
-
-    <!-- Header Section -->
-    <div class="text-center max-w-2xl mx-auto mb-10">
-      <img src="/assets/branding/spider-math-logo-v3.webp?v=4" alt="Spider Math" width="80" height="80" decoding="async" class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 object-contain drop-shadow-md">
-
-      <h1 class="font-academic-serif text-2xl sm:text-4xl font-black text-text-primary tracking-tight">
-        @if (langService.isArabic()) {
-          تسجيل الدخول — <span class="text-gold-accent">سبايدر ماث</span>
-        } @else {
-          Sign In — <span class="text-gold-accent">Spider Math</span>
-        }
+      <h1 class="text-2xl sm:text-3xl font-black text-text-primary font-academic-serif">
+        {{ langService.isArabic() ? 'اختر بوابة الدخول' : 'Choose Your Portal' }}
       </h1>
-      <p class="text-xs sm:text-base text-text-secondary mt-2">
-        {{ langService.isArabic() ? 'الرياضيات مع م/ هبة عبدالوهاب' : 'Math with Eng. Heba' }}
+
+      <p class="text-xs sm:text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
+        {{ langService.isArabic()
+          ? 'ادخل مباشرة كطالب أو ولي أمر أو معلمة بضغطة واحدة بدون كلمة مرور.'
+          : 'Enter directly as a Student, Parent, or Teacher with one click — no password required.' }}
       </p>
     </div>
 
-    <!-- Centered Responsive Authentication Layout -->
-    <div class="max-w-xl mx-auto w-full">
+    <!-- Error Alert -->
+    @if (errorMessage(); as err) {
+      <div class="p-3.5 rounded-2xl bg-feedback-danger/10 border border-feedback-danger/25 text-feedback-danger text-xs font-bold flex items-center gap-2">
+        <app-icon name="alert-circle" [size]="16" />
+        <span>{{ err }}</span>
+      </div>
+    }
 
-      <!-- ===================================================================== -->
-      <!-- Official Authentication Card                                         -->
-      <!-- ===================================================================== -->
-      <div class="spider-rim-glass-card rounded-[2rem] p-6 sm:p-8 shadow-2xl backdrop-blur-2xl relative">
-
-        <!-- Placement Exam Return Context Banner -->
-        @if (isFromPlacementTest()) {
-          <div data-testid="placement-login-banner" class="p-3.5 mb-5 rounded-2xl bg-brand-gold/15 border border-brand-gold/35 text-xs sm:text-sm font-bold text-text-primary flex items-center gap-2.5">
-            <app-icon name="award" [size]="18" className="text-brand-gold shrink-0" />
-            <span>
-              {{ langService.isArabic()
-                ? 'تم تسليم اختبار تحديد المستوى بنجاح — سجل الدخول أو أنشئ حساباً جديداً لعرض نتيجتك مباشرة.'
-                : 'Placement test submitted — Sign in or create a new account to view your result immediately.' }}
-            </span>
-          </div>
-        }
-
-        <!-- Tabs Navigation -->
-        <div class="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-surface-bg border border-surface-border mb-6">
-          <button
-            type="button"
-            (click)="setTab('student')"
-            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5"
-            [class.bg-brand-gold]="activeTab() === 'student'"
-            [class.text-slate-950]="activeTab() === 'student'"
-            [class.shadow-brand-glow]="activeTab() === 'student'"
-            [class.text-text-secondary]="activeTab() !== 'student'"
-            [class.hover:text-text-primary]="activeTab() !== 'student'"
-          >
-            <app-icon name="graduation-cap" [size]="15" />
-            <span class="truncate">{{ langService.isArabic() ? 'الطالب' : 'Student' }}</span>
-          </button>
-
-          <button
-            type="button"
-            (click)="setTab('parent')"
-            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5"
-            [class.bg-brand-gold]="activeTab() === 'parent'"
-            [class.text-slate-950]="activeTab() === 'parent'"
-            [class.shadow-brand-glow]="activeTab() === 'parent'"
-            [class.text-text-secondary]="activeTab() !== 'parent'"
-            [class.hover:text-text-primary]="activeTab() !== 'parent'"
-          >
-            <app-icon name="shield" [size]="15" />
-            <span class="truncate">{{ langService.isArabic() ? 'ولي الأمر' : 'Parent' }}</span>
-          </button>
-        </div>
-
-        <!-- Global Alert Banner -->
-        @if (errorMessage()) {
-          <div class="p-3.5 mb-5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs sm:text-sm font-bold text-rose-500 flex items-center gap-2 animate-shake">
-            <app-icon name="alert-circle" [size]="18" />
-            <span>{{ errorMessage() }}</span>
-          </div>
-        }
-
-        <!-- ------------------------------------------------------------------- -->
-        <!-- TAB 1: Student Login / Sign Up                                      -->
-        <!-- ------------------------------------------------------------------- -->
-        @if (activeTab() === 'student') {
-          <!-- Sub-Mode Toggle: Login vs Sign Up -->
-          <div class="flex items-center gap-1 p-1 rounded-xl bg-surface-bg border border-surface-border mb-5">
-            <button
-              type="button"
-              (click)="setStudentAuthMode('login')"
-              class="flex-1 py-2 px-2 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 text-center"
-              [class.bg-brand-gold]="studentAuthMode() === 'login'"
-              [class.text-slate-950]="studentAuthMode() === 'login'"
-              [class.shadow-brand-glow]="studentAuthMode() === 'login'"
-              [class.text-text-secondary]="studentAuthMode() !== 'login'"
-              [class.hover:text-text-primary]="studentAuthMode() !== 'login'"
-            >
-              <app-icon name="log-in" [size]="14" />
-              <span class="truncate">{{ langService.isArabic() ? 'تسجيل الدخول' : 'Sign In' }}</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setStudentAuthMode('signup')"
-              class="flex-1 py-2 px-2 sm:px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 text-center"
-              [class.bg-brand-gold]="studentAuthMode() === 'signup'"
-              [class.text-slate-950]="studentAuthMode() === 'signup'"
-              [class.shadow-brand-glow]="studentAuthMode() === 'signup'"
-              [class.text-text-secondary]="studentAuthMode() !== 'signup'"
-              [class.hover:text-text-primary]="studentAuthMode() !== 'signup'"
-            >
-              <app-icon name="user-plus" [size]="14" />
-              <span class="truncate">{{ langService.isArabic() ? 'حساب جديد' : 'Sign Up' }}</span>
-            </button>
-          </div>
-
-          <!-- SUB-MODE 1: Student Login -->
-          @if (studentAuthMode() === 'login') {
-            <form (ngSubmit)="submitStudentLogin()" class="space-y-4">
-
-              <!-- Google Error Banner & Unregistered Account 1-Click CTA -->
-              @if (googleAuthErrorMessage()) {
-                <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 space-y-2.5 animate-shake">
-                  <div class="flex items-center gap-2 text-xs font-bold">
-                    <app-icon name="alert-circle" [size]="16" />
-                    <span>{{ googleAuthErrorMessage() }}</span>
-                  </div>
-
-                  @if (unregisteredGoogleEmail()) {
-                    <div class="pt-2 border-t border-rose-500/20 flex flex-col gap-2">
-                      <p class="text-[11px] text-text-secondary leading-tight">
-                        {{ langService.isArabic() ? 'لا يوجد حساب بهذا البريد. إنشاء حساب؟' : 'No account found. Sign up?' }}
-                      </p>
-                      <button
-                        type="button"
-                        (click)="switchToSignUpAndTriggerGoogle()"
-                        class="w-full py-2.5 px-3 rounded-xl bg-brand-primary hover:bg-brand-primary/90 text-white font-extrabold text-xs shadow-brand-glow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <app-icon name="user-plus" [size]="14" />
-                        <span>{{ langService.isArabic() ? 'إنشاء حساب عبر Google' : 'Sign Up with Google' }}</span>
-                      </button>
-                    </div>
-                  }
-                </div>
-              }
-
-              <!-- HA Code Input -->
-              <div>
-                <label for="studentCodeInput" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
-                  {{ langService.isArabic() ? 'كود الطالب (HA Code)' : 'Student Code (HA Code)' }}
-                </label>
-                <div class="relative">
-                  <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-primary dark:text-brand-accent">
-                    <app-icon name="hash" [size]="18" />
-                  </div>
-                  <input
-                    id="studentCodeInput"
-                    type="text"
-                    [ngModel]="studentHaCode()"
-                    (ngModelChange)="studentHaCode.set($event)"
-                    name="studentHaCode"
-                    [placeholder]="langService.isArabic() ? 'مثال: HA1001' : 'e.g. HA1001'"
-                    dir="ltr"
-                    class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 outline-none transition-all placeholder:text-text-muted"
-                  />
-                </div>
-                <p class="text-[11px] sm:text-xs text-text-muted mt-1.5">
-                  {{ langService.isArabic() ? 'يبدأ بـ HA (مثل HA1001)' : 'Starts with HA (e.g. HA1001)' }}
-                </p>
-              </div>
-
-              <!-- Submit Student Button -->
-              <button
-                type="submit"
-                [disabled]="isSubmitting()"
-                class="btn-gold-metallic w-full py-3.5 rounded-xl font-bold text-sm sm:text-base shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                @if (isSubmitting()) {
-                  <app-icon name="loader" [size]="18" className="animate-spin" />
-                  <span>{{ langService.isArabic() ? 'تحقق من الكود...' : 'Verifying...' }}</span>
-                } @else {
-                  <app-icon name="log-in" [size]="18" />
-                  <span>{{ langService.isArabic() ? 'دخول بالكود' : 'Sign In with Code' }}</span>
-                }
-              </button>
-
-              <!-- Divider -->
-              <div class="relative my-4 flex items-center justify-center">
-                <div class="border-t border-surface-border w-full"></div>
-                <span class="bg-surface-card px-3 text-xs text-text-muted font-bold absolute">{{ langService.isArabic() ? 'أو' : 'OR' }}</span>
-              </div>
-
-              <!-- Authentic Google Login Button (GIS Account Picker Popup) -->
-              <div>
-                <button
-                  type="button"
-                  (click)="triggerGoogleOAuth('login')"
-                  [disabled]="isGoogleAuthenticating()"
-                  class="w-full py-3 rounded-2xl border border-surface-border bg-surface-bg hover:border-brand-primary/40 text-text-primary font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-sm hover:shadow disabled:opacity-50"
-                >
-                  @if (isGoogleAuthenticating()) {
-                    <app-icon name="loader" [size]="18" className="animate-spin text-brand-primary" />
-                    <span>{{ langService.isArabic() ? 'تحقق عبر Google...' : 'Checking Google...' }}</span>
-                  } @else {
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/>
-                      <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.97 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                    </svg>
-                    <span>{{ langService.isArabic() ? 'دخول عبر Google' : 'Sign In with Google' }}</span>
-                  }
-                </button>
-                <p class="text-[10px] text-text-muted text-center mt-1.5">
-                  {{ langService.isArabic() ? 'اختر حساب Google المسجل.' : 'Select registered account.' }}
-                </p>
-              </div>
-
-              <!-- Switch to Sign Up Prompt -->
-              <div class="pt-4 border-t border-surface-border text-center">
-                <p class="text-xs text-text-secondary">
-                  {{ langService.isArabic() ? 'طالب جديد؟' : 'New student?' }}
-                  <button
-                    type="button"
-                    (click)="setStudentAuthMode('signup')"
-                    class="font-extrabold text-brand-primary dark:text-brand-accent hover:underline mr-1 rtl:mr-1 rtl:ml-0 ltr:ml-1 ltr:mr-0 cursor-pointer"
-                  >
-                    {{ langService.isArabic() ? 'حساب جديد' : 'Sign up' }}
-                  </button>
-                </p>
-              </div>
-            </form>
-          }
-
-          <!-- SUB-MODE 2: Student Sign Up (Extracted Component) -->
-          @if (studentAuthMode() === 'signup') {
-            <app-login-student-signup-tab
-              [(regCurriculum)]="regCurriculum"
-              [(regCountry)]="regCountry"
-              [(regSelectedIntlDivision)]="regSelectedIntlDivision"
-              [(regGradeLevel)]="regGradeLevel"
-              [(regAcademicTerm)]="regAcademicTerm"
-              [availableGrades]="regAvailableGrades()"
-              [placementAttemptId]="placementAttemptId()"
-              [isGoogleAuthenticating]="isGoogleAuthenticating()"
-              [googleAuthErrorMessage]="googleAuthErrorMessage()"
-              (curriculumChanged)="onRegCurriculumChange($event)"
-              (gulfCountryChanged)="onRegGulfCountryChange($event)"
-              (intlDivisionChanged)="onRegIntlDivisionChange($event)"
-              (googleSignupRequested)="triggerGoogleOAuth('signup')"
-              (switchToLoginRequested)="setStudentAuthMode('login')"
-              (errorOccurred)="errorMessage.set($event)"
-              (registrationSucceeded)="onDirectRegistrationSuccess($event)"
-            />
-          }
-        }
-
-        <!-- ------------------------------------------------------------------- -->
-        <!-- TAB 2: Parent Login Form                                            -->
-        <!-- ------------------------------------------------------------------- -->
-        @if (activeTab() === 'parent') {
-          <form (ngSubmit)="submitParentLogin()" class="space-y-4">
-            <div>
-              <label for="parentPhoneInput" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
-                {{ langService.isArabic() ? 'رقم ولي الأمر المسجل' : 'Registered Parent Phone' }}
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-secondary">
-                  <app-icon name="phone" [size]="18" />
-                </div>
-                <input
-                  id="parentPhoneInput"
-                  type="tel"
-                  [ngModel]="parentPhone()"
-                  (ngModelChange)="parentPhone.set($event)"
-                  name="parentPhone"
-                  [placeholder]="langService.isArabic() ? 'مثال: 01012345678' : 'e.g. 01012345678'"
-                  dir="ltr"
-                  class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label for="parentChildCodeInput" class="block text-xs sm:text-sm font-extrabold text-text-primary mb-2">
-                {{ langService.isArabic() ? 'كود الطالب (HA Code)' : 'Student Code (HA Code)' }}
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 right-0 rtl:right-0 rtl:left-auto pr-3.5 flex items-center pointer-events-none text-brand-secondary">
-                  <app-icon name="hash" [size]="18" />
-                </div>
-                <input
-                  id="parentChildCodeInput"
-                  type="text"
-                  [ngModel]="parentStudentCode()"
-                  (ngModelChange)="parentStudentCode.set($event)"
-                  name="parentStudentCode"
-                  [placeholder]="langService.isArabic() ? 'مثال: HA1001' : 'e.g. HA1001'"
-                  dir="ltr"
-                  class="w-full pl-4 pr-11 py-3 rounded-2xl border border-surface-border bg-surface-bg text-text-primary text-sm font-mono font-bold focus:border-brand-secondary focus:ring-2 focus:ring-brand-secondary/20 outline-none transition-all placeholder:text-text-muted"
-                />
-              </div>
-              <p class="text-[11px] sm:text-xs text-text-muted mt-1.5">
-                {{ langService.isArabic() ? 'كود الطالب للمتابعة.' : 'Student code for sync.' }}
-              </p>
-            </div>
-
-            <!-- Submit Parent Button -->
-            <button
-              type="submit"
-              [disabled]="isSubmitting()"
-              class="btn-gold-metallic w-full py-3.5 rounded-xl font-bold text-sm sm:text-base shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              @if (isSubmitting()) {
-                <app-icon name="loader" [size]="18" className="animate-spin" />
-                <span>{{ langService.isArabic() ? 'ربط الحساب...' : 'Linking...' }}</span>
+    <!-- 3 One-Click Role Cards -->
+    <div class="grid grid-cols-1 gap-3.5">
+      @for (card of roleCards; track card.role) {
+        <button
+          type="button"
+          [attr.data-testid]="'instant-login-' + card.role.toLowerCase()"
+          (click)="enterAsRole(card.role)"
+          [disabled]="demoAuth.isSwitchingRole()"
+          class="group w-full p-4 sm:p-5 rounded-2xl border-2 border-surface-border bg-surface-bg/70 hover:border-brand-gold hover:bg-brand-gold/5 transition-all duration-200 flex items-center justify-between gap-4 text-start cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-sm hover:shadow-md active:scale-[0.99]"
+        >
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-brand-primary/10 group-hover:bg-brand-gold/15 border border-surface-border group-hover:border-brand-gold/40 flex items-center justify-center text-brand-gold shrink-0 transition-colors">
+              @if (demoAuth.isSwitchingRole() && demoAuth.switchingTargetRole() === card.role) {
+                <app-icon name="loader" [size]="22" className="animate-spin" />
               } @else {
-                <app-icon name="shield" [size]="18" />
-                <span>{{ langService.isArabic() ? 'دخول ولي الأمر' : 'Parent Login' }}</span>
+                <app-icon [name]="card.icon" [size]="22" />
               }
-            </button>
+            </div>
 
-            <!-- Parent Sonar Highlights -->
-            <div class="p-3.5 rounded-2xl bg-brand-secondary/5 border border-brand-secondary/20 flex items-start gap-3 mt-4">
-              <app-icon name="activity" [size]="20" className="text-brand-secondary shrink-0 mt-0.5" />
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm sm:text-base font-black text-text-primary group-hover:text-brand-gold transition-colors">
+                  {{ langService.isArabic() ? card.titleAr : card.titleEn }}
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
+                  {{ langService.isArabic() ? card.badgeAr : card.badgeEn }}
+                </span>
+              </div>
               <p class="text-xs text-text-secondary leading-relaxed">
-                {{ langService.isArabic()
-                  ? 'متابعة الحضور والمشاهدة والواجبات.'
-                  : 'Track attendance, watch time & homework.'
-                }}
+                {{ langService.isArabic() ? card.subtitleAr : card.subtitleEn }}
               </p>
             </div>
-          </form>
-        }
+          </div>
 
-        <!-- Guest Mode Link -->
-        <div class="pt-4 mt-6 border-t border-surface-border flex items-center justify-between">
-          <span class="text-xs text-text-muted">{{ langService.isArabic() ? 'تصفح كزائر؟' : 'Explore as guest?' }}</span>
-          <button
-            type="button"
-            (click)="switchToGuest()"
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-bg transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <app-icon name="arrow-right" [size]="14" />
-            <span>{{ langService.isArabic() ? 'الرئيسية' : 'Home' }}</span>
-          </button>
-        </div>
-      </div>
-
+          <div class="w-9 h-9 rounded-xl bg-surface-card border border-surface-border group-hover:border-brand-gold/50 group-hover:bg-brand-gold group-hover:text-slate-950 flex items-center justify-center text-text-muted shrink-0 transition-all">
+            <app-icon [name]="langService.isArabic() ? 'chevron-left' : 'chevron-right'" [size]="18" />
+          </div>
+        </button>
+      }
     </div>
 
+    <!-- Back to Landing Link -->
+    <div class="pt-2 border-t border-surface-border/60 text-center">
+      <a
+        routerLink="/landing"
+        class="inline-flex items-center gap-1.5 text-xs font-bold text-text-muted hover:text-brand-gold transition-colors"
+      >
+        <app-icon name="home" [size]="14" />
+        <span>{{ langService.isArabic() ? 'العودة للصفحة الرئيسية' : 'Back to Home' }}</span>
+      </a>
+    </div>
   </div>
-
-  <!-- ========================================================================= -->
-  <!-- Pending Device Approval Modal                                             -->
-  <!-- ========================================================================= -->
-  @if (isPendingApprovalModalOpen()) {
-    <div class="fixed inset-0 z-layer-modal bg-black/35 backdrop-blur-sm flex items-center justify-center p-4 pt-16 sm:pt-20 animate-fade-in">
-      <div class="max-w-md w-full max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl spider-rim-glass-card p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden bg-surface-card border border-amber-500/40 animate-scale-up">
-        <!-- Glow -->
-        <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-48 bg-amber-500/20 rounded-full blur-2xl pointer-events-none"></div>
-
-        <!-- Lock Icon Badge -->
-        <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 mx-auto flex items-center justify-center mb-4 shadow-sm relative">
-          <app-icon name="lock" [size]="32" />
-          <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-500 animate-ping"></span>
-        </div>
-
-        <!-- Title & Description -->
-        <h3 class="text-xl sm:text-2xl font-black text-text-primary mb-2 font-academic-serif">
-          {{ langService.isArabic() ? 'الجهاز بانتظار موافقة المعلمة' : 'Device Awaiting Approval' }}
-        </h3>
-        <p class="text-xs sm:text-sm text-text-secondary leading-relaxed mb-5">
-          {{ langService.isArabic()
-            ? 'تم تسجيل طلب الدخول من هذا الجهاز الجديد بنجاح، وهو قيد مراجعة واعتماد المهندسة هبة عبدالوهاب. سيتم تفعيل حسابك فور الموافقة.'
-            : 'Access request from this new device is awaiting approval from Eng. Heba Abdel-Wahab. Access will be unlocked automatically upon approval.' }}
-        </p>
-
-        <!-- Device Info Card -->
-        <div class="rounded-xl border border-surface-border bg-surface-bg/80 p-3.5 mb-5 text-xs text-right rtl:text-right space-y-2">
-          @if (pendingStudentCode()) {
-            <div class="flex items-center justify-between pb-2 border-b border-surface-border/50">
-              <span class="text-text-muted">{{ langService.isArabic() ? 'كود الطالب:' : 'Student Code:' }}</span>
-              <span class="font-mono font-bold text-brand-primary">{{ pendingStudentCode() }}</span>
-            </div>
-          }
-          <div class="flex items-center justify-between pb-2 border-b border-surface-border/50">
-            <span class="text-text-muted">{{ langService.isArabic() ? 'معرف الجهاز:' : 'Device UUID:' }}</span>
-            <span class="font-mono text-[11px] font-bold text-gold-accent truncate max-w-[180px]">{{ pendingDeviceUuid() }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-text-muted">{{ langService.isArabic() ? 'الحالة:' : 'Status:' }}</span>
-            <span class="inline-flex items-center gap-1.5 font-bold text-amber-500">
-              <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-              <span>{{ langService.isArabic() ? 'بانتظار الاعتماد...' : 'Pending approval...' }}</span>
-            </span>
-          </div>
-        </div>
-
-        <!-- Real-time Polling Notice -->
-        <p class="text-[11px] text-text-muted mb-5 flex items-center justify-center gap-1.5">
-          <app-icon name="refresh" [size]="12" className="animate-spin text-amber-500" />
-          <span>{{ langService.isArabic() ? 'جاري المتابعة والتحقق التلقائي...' : 'Auto-checking status every few seconds...' }}</span>
-        </p>
-
-        <!-- Action Buttons -->
-        <div class="flex flex-col gap-2.5">
-          <button
-            type="button"
-            (click)="pollDeviceApprovalStatus(true)"
-            [disabled]="isCheckingApproval()"
-            class="w-full py-3 px-4 rounded-xl font-bold btn-gold-metallic shadow-gold-glow hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 text-xs sm:text-sm"
-          >
-            @if (isCheckingApproval()) {
-              <app-icon name="refresh" [size]="16" className="animate-spin" />
-              <span>{{ langService.isArabic() ? 'جاري التحقق...' : 'Checking...' }}</span>
-            } @else {
-              <app-icon name="refresh" [size]="16" />
-              <span>{{ langService.isArabic() ? 'التحقق الآن' : 'Check Status Now' }}</span>
-            }
-          </button>
-
-          <button
-            type="button"
-            (click)="closePendingApprovalModal()"
-            class="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-          >
-            {{ langService.isArabic() ? 'إلغاء والعودة لتسجيل الدخول' : 'Cancel & Back to Login' }}
-          </button>
-        </div>
-      </div>
-    </div>
-  }
-
 </div>

@@ -21,15 +21,15 @@
       <div class="flex items-center gap-1 xl:gap-1.5 text-[11px] xl:text-xs font-bold">
         <button
           type="button"
-          (click)="tabSelected.emit('assessments')"
+          (click)="tabSelected.emit('curriculum')"
           class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-          [class.btn-gold-metallic]="activeTab() === 'assessments'"
-          [class.text-slate-950]="activeTab() === 'assessments'"
-          [class.text-text-secondary]="activeTab() !== 'assessments'"
-          [class.hover:text-text-primary]="activeTab() !== 'assessments'"
+          [class.btn-gold-metallic]="activeTab() === 'curriculum'"
+          [class.text-slate-950]="activeTab() === 'curriculum'"
+          [class.text-text-secondary]="activeTab() !== 'curriculum'"
+          [class.hover:text-text-primary]="activeTab() !== 'curriculum'"
         >
-          <app-icon name="award" [size]="14" />
-          <span>{{ langService.isArabic() ? 'الامتحانات' : 'Exams' }}</span>
+          <app-icon name="book-open" [size]="14" />
+          <span>{{ langService.isArabic() ? 'المناهج والوحدات' : 'Curricula' }}</span>
         </button>
 
         <button
@@ -43,19 +43,6 @@
         >
           <app-icon name="activity" [size]="14" />
           <span>{{ langService.isArabic() ? 'الإحصائيات' : 'Analytics' }}</span>
-        </button>
-
-        <button
-          type="button"
-          (click)="tabSelected.emit('curriculum')"
-          class="px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-          [class.btn-gold-metallic]="activeTab() === 'curriculum'"
-          [class.text-slate-950]="activeTab() === 'curriculum'"
-          [class.text-text-secondary]="activeTab() !== 'curriculum'"
-          [class.hover:text-text-primary]="activeTab() !== 'curriculum'"
-        >
-          <app-icon name="book-open" [size]="14" />
-          <span>{{ langService.isArabic() ? 'المناهج والوحدات' : 'Curricula' }}</span>
         </button>
 
         <button

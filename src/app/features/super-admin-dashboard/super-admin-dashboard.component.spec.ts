@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { SuperAdminDashboardComponent } from './super-admin-dashboard.component';
 
@@ -31,6 +31,86 @@ describe('SuperAdminDashboardComponent', () => {
 
   it('should create the admin dashboard component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should default to curriculum tab and not render removed standalone assessments tab', () => {
+    expect(component.activeTab()).toBe('curriculum');
+    const hostEl: HTMLElement = fixture.nativeElement;
+    expect(hostEl.querySelector('app-assessment-studio')).toBeNull();
+    const headerButtons = Array.from(hostEl.querySelectorAll('app-admin-desktop-header button'));
+    expect(headerButtons.some((b) => b.textContent?.trim() === 'الامتحانات')).toBeFalse();
+  });
+
+  it('should upsert and delete standalone grade assessments in gradeAssessmentsList', () => {
+    const genQuiz: any = {
+      id: 'gen_q_1',
+      unitId: '',
+      curriculum: 'EGYPTIAN',
+      gradeLevel: 'SEC_3',
+      term: 'TERM_1',
+      titleAr: 'كويز عام',
+      type: 'QUIZ',
+      calculatorType: 'NONE',
+      durationMinutes: 20,
+      isPlacementTest: false,
+      submissionsCount: 0,
+      questions: []
+    };
+    component.onAssessmentSaved(genQuiz);
+    expect(component.gradeAssessmentsList().map((a) => a.id)).toEqual(['gen_q_1']);
+
+    component.onAssessmentSaved({ ...genQuiz, titleAr: 'كويز عام معدل' });
+    expect(component.gradeAssessmentsList().length).toBe(1);
+    expect(component.gradeAssessmentsList()[0].titleAr).toBe('كويز عام معدل');
+
+    component.onAssessmentDeleted('gen_q_1');
+    expect(component.gradeAssessmentsList().length).toBe(0);
+  });
+
+  it('should preserve gradeAssessmentsList on HTTP error and across term changes for the same grade', () => {
+    const httpMock = TestBed.inject(HttpTestingController);
+    component.selectedCurriculum.set('EGYPTIAN');
+    component.selectedGrade.set('SEC_3');
+    component.selectedTerm.set('TERM_1');
+
+    component.fetchGradeAssessments();
+    const initialReqs = httpMock.match('/api/v1/admin/assessments?curriculum=EGYPTIAN&gradeLevel=SEC_3');
+    expect(initialReqs.length).toBeGreaterThan(0);
+    initialReqs[initialReqs.length - 1].flush({
+      success: true,
+      data: [
+        {
+          _id: 'place_persist_1',
+          curriculum: 'EGYPTIAN',
+          grade_level: 'SEC_3',
+          academic_term: 'TERM_1',
+          title_ar: 'اختبار تحديد مستوى محفوظ',
+          assessment_type: 'COMPREHENSIVE_EXAM',
+          is_placement_test: true,
+          is_free: true,
+          questions: []
+        }
+      ]
+    });
+    expect(component.gradeAssessmentsList().map((a) => a.id)).toEqual(['place_persist_1']);
+
+    // Switch term with cold SWR cache -> must NOT flash empty and HTTP 500 must NOT wipe loaded items
+    sessionStorage.clear();
+    component.onTermChanged('TERM_2');
+    expect(component.gradeAssessmentsList().map((a) => a.id)).toEqual(['place_persist_1']);
+
+    const retryReqs = httpMock.match('/api/v1/admin/assessments?curriculum=EGYPTIAN&gradeLevel=SEC_3');
+    expect(retryReqs.length).toBe(1);
+    retryReqs[0].flush({ message: 'Transient error' }, { status: 500, statusText: 'Server Error' });
+    expect(component.gradeAssessmentsList().map((a) => a.id)).toEqual(['place_persist_1']);
+  });
+
+  it('should fall back cleanly to curriculum tab when localStorage contains removed assessments tab', () => {
+    localStorage.setItem('spider_admin_active_tab', 'assessments');
+    const freshFixture = TestBed.createComponent(SuperAdminDashboardComponent);
+    freshFixture.detectChanges();
+    expect(freshFixture.componentInstance.activeTab()).toBe('curriculum');
+    freshFixture.componentInstance.notificationsService.ngOnDestroy();
   });
 
   it('should initialize admin signals properly as arrays', () => {

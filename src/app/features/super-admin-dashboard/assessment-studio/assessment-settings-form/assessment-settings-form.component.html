@@ -617,16 +617,22 @@
   </div>
 
   <!-- Placement Diagnostic Test Toggle -->
-  @if (showPlacementToggle()) {
+  @if (showPlacementToggle() && formValue().assessmentType !== 'HOMEWORK') {
     <div>
       <label class="block font-bold text-text-secondary mb-1">
-        {{ langService.isArabic() ? 'نوع الاختبار:' : 'Assessment Type:' }}
+        <span>{{ langService.isArabic() ? 'نوع الاختبار:' : 'Assessment Type:' }}</span>
+        @if (isScopeLocked()) {
+          <span class="text-rose-500 text-[10px] ms-1 font-normal">
+            {{ langService.isArabic() ? '(مقفول لوجود تسليمات)' : '(Locked: Submissions Exist)' }}
+          </span>
+        }
       </label>
       <div class="grid grid-cols-2 gap-2">
         <button
           type="button"
+          [disabled]="isScopeLocked()"
           (click)="patchField('isPlacementTest', false)"
-          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           [class.border-brand-primary]="!formValue().isPlacementTest"
           [class.bg-brand-primary/10]="!formValue().isPlacementTest"
           [class.text-brand-primary]="!formValue().isPlacementTest"
@@ -637,8 +643,9 @@
 
         <button
           type="button"
+          [disabled]="isScopeLocked()"
           (click)="patchField('isPlacementTest', true)"
-          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold"
+          class="p-2.5 rounded-xl border text-center transition-all cursor-pointer text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"
           [class.border-purple-500]="formValue().isPlacementTest"
           [class.bg-purple-500/10]="formValue().isPlacementTest"
           [class.text-purple-600]="formValue().isPlacementTest"

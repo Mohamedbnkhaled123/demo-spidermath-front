@@ -1339,7 +1339,7 @@ describe('CurriculumStudioComponent', () => {
   });
 
   describe('Grade Student Preview Integration', () => {
-    it('should not render standalone preview buttons on unit assessment cards', () => {
+    it('should render unified assessment card actions (Preview, Free/Private toggle, Schedule badge, Edit & Delete) on unit assessment cards', () => {
       const sampleUnit: UnitPackageAdminItem = {
         id: 'unit_prev_1',
         order: 1,
@@ -1363,6 +1363,10 @@ describe('CurriculumStudioComponent', () => {
             calculatorType: 'NONE',
             durationMinutes: 20,
             isPublished: true,
+            isFree: false,
+            isScheduled: true,
+            availableFrom: '2026-12-01T10:00:00.000Z',
+            availableUntil: '2026-12-10T10:00:00.000Z',
             submissionsCount: 0,
             questions: []
           }
@@ -1373,7 +1377,22 @@ describe('CurriculumStudioComponent', () => {
       fixture.detectChanges();
 
       const hostEl: HTMLElement = fixture.nativeElement;
-      expect(hostEl.querySelector('[data-testid="curriculum-assessment-preview-btn"]')).toBeNull();
+      const previewBtn = hostEl.querySelector('[data-testid="curriculum-assessment-preview-btn"]') as HTMLButtonElement | null;
+      const toggleFreeBtn = hostEl.querySelector('[data-testid="assessment-toggle-free-btn"]') as HTMLButtonElement | null;
+      const scheduleBadge = hostEl.querySelector('[data-testid="assessment-schedule-badge"]') as HTMLElement | null;
+      const editBtn = hostEl.querySelector('[data-testid="assessment-edit-btn"]') as HTMLButtonElement | null;
+      const deleteBtn = hostEl.querySelector('[data-testid="assessment-delete-btn"]') as HTMLButtonElement | null;
+
+      expect(previewBtn).toBeTruthy();
+      expect(toggleFreeBtn).toBeTruthy();
+      expect(scheduleBadge).toBeTruthy();
+      expect(editBtn).toBeTruthy();
+      expect(deleteBtn).toBeTruthy();
+
+      previewBtn!.click();
+      fixture.detectChanges();
+      expect(component.isPreviewModalOpen()).toBeTrue();
+      expect(component.previewAssessment()?.id).toBe('asm_curr_prev');
     });
 
     it('should open GradeStudentPreviewModalComponent with activeAcademicTerm when clicking Student Preview button', async () => {
@@ -1486,6 +1505,390 @@ describe('CurriculumStudioComponent', () => {
       expect(saveBtn?.textContent?.trim()).toBe('Save');
       langSvc.setLanguage('ar');
       fixture.detectChanges();
+    });
+  });
+
+  describe('General Quizzes & Placement Test Sections (Unified DRY Curriculum Studio)', () => {
+    let httpTestingController: HttpTestingController;
+
+    const sampleGradeAssessments: AssessmentAdminItem[] = [
+      {
+        id: 'gen_term1',
+        unitId: '',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        titleAr: 'كويز عام ترم أول',
+        type: 'QUIZ',
+        calculatorType: 'NONE',
+        durationMinutes: 25,
+        isPublished: true,
+        isPlacementTest: false,
+        isFree: true,
+        isScheduled: true,
+        availableFrom: '2026-12-01T08:00:00.000Z',
+        submissionsCount: 0,
+        questions: []
+      },
+      {
+        id: 'gen_term2',
+        unitId: '',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_2',
+        titleAr: 'كويز عام ترم ثاني',
+        type: 'QUIZ',
+        calculatorType: 'NONE',
+        durationMinutes: 20,
+        isPublished: true,
+        isPlacementTest: false,
+        isFree: false,
+        submissionsCount: 0,
+        questions: []
+      },
+      {
+        id: 'place_term2',
+        unitId: '',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_2',
+        titleAr: 'اختبار تحديد مستوى تالتة ثانوي',
+        type: 'COMPREHENSIVE_EXAM',
+        calculatorType: 'DESMOS',
+        durationMinutes: 45,
+        isPublished: true,
+        isPlacementTest: true,
+        isFree: true,
+        submissionsCount: 0,
+        questions: []
+      },
+      {
+        id: 'place_other_grade',
+        unitId: '',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_2',
+        term: 'TERM_1',
+        titleAr: 'اختبار تحديد مستوى تانية ثانوي',
+        type: 'COMPREHENSIVE_EXAM',
+        calculatorType: 'NONE',
+        durationMinutes: 40,
+        isPublished: true,
+        isPlacementTest: true,
+        isFree: true,
+        submissionsCount: 0,
+        questions: []
+      }
+    ];
+
+    beforeEach(() => {
+      httpTestingController = TestBed.inject(HttpTestingController);
+      httpTestingController.match('/api/v1/public/active-grades').forEach((r) =>
+        r.flush({ success: true, data: [] })
+      );
+    });
+
+    afterEach(() => {
+      httpTestingController.verify();
+    });
+
+    it('should render General Quizzes filtered by term and Placement Test filtered by Curriculum + Grade regardless of Term', () => {
+      fixture.componentRef.setInput('selectedCurriculum', 'EGYPTIAN');
+      fixture.componentRef.setInput('selectedGrade', 'SEC_3');
+      fixture.componentRef.setInput('selectedTerm', 'TERM_1');
+      fixture.componentRef.setInput('gradeAssessments', sampleGradeAssessments);
+      fixture.detectChanges();
+
+      expect(component.generalQuizzes().map((a) => a.id)).toEqual(['gen_term1']);
+      // Placement test created in TERM_2 MUST still show while viewing TERM_1 (Curriculum + Grade regardless of Term)
+      expect(component.placementTests().map((a) => a.id)).toEqual(['place_term2']);
+
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const generalSection = hostEl.querySelector('[data-testid="general-quizzes-section"]') as HTMLElement;
+      const placementSection = hostEl.querySelector('[data-testid="placement-test-section"]') as HTMLElement;
+      expect(generalSection).toBeTruthy();
+      expect(placementSection).toBeTruthy();
+      expect(generalSection.textContent).toContain('كويز عام ترم أول');
+      expect(generalSection.textContent).not.toContain('كويز عام ترم ثاني');
+      expect(placementSection.textContent).toContain('اختبار تحديد مستوى تالتة ثانوي');
+      expect(placementSection.textContent).not.toContain('اختبار تحديد مستوى تانية ثانوي');
+      expect(placementSection.querySelector('[data-testid="create-placement-test-btn"]')).toBeTruthy();
+
+      // Unified controls exist in both sections
+      expect(generalSection.querySelector('[data-testid="curriculum-assessment-preview-btn"]')).toBeTruthy();
+      expect(generalSection.querySelector('[data-testid="assessment-toggle-free-btn"]')).toBeTruthy();
+      expect(generalSection.querySelector('[data-testid="assessment-schedule-badge"]')).toBeTruthy();
+      expect(generalSection.querySelector('[data-testid="assessment-edit-btn"]')).toBeTruthy();
+      expect(generalSection.querySelector('[data-testid="assessment-delete-btn"]')).toBeTruthy();
+
+      expect(placementSection.querySelector('[data-testid="curriculum-assessment-preview-btn"]')).toBeTruthy();
+      expect(placementSection.querySelector('[data-testid="assessment-toggle-free-btn"]')).toBeTruthy();
+      expect(placementSection.querySelector('[data-testid="assessment-edit-btn"]')).toBeTruthy();
+      expect(placementSection.querySelector('[data-testid="assessment-delete-btn"]')).toBeTruthy();
+
+      // Switch to TERM_2 -> General quizzes switch to gen_term2 while Placement Test stays visible
+      fixture.componentRef.setInput('selectedTerm', 'TERM_2');
+      fixture.detectChanges();
+      expect(component.generalQuizzes().map((a) => a.id)).toEqual(['gen_term2']);
+      expect(component.placementTests().map((a) => a.id)).toEqual(['place_term2']);
+    });
+
+    it('should create a Placement Test with is_placement_test=true when triggered from Placement Test section button', () => {
+      spyOn(component.assessmentSaved, 'emit');
+      fixture.detectChanges();
+
+      const createBtn = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="create-placement-test-btn"]'
+      ) as HTMLButtonElement;
+      createBtn.click();
+      fixture.detectChanges();
+
+      expect(component.isCreateAssessmentModalOpen()).toBeTrue();
+      expect(component.createModalFormValue().isPlacementTest).toBeTrue();
+      expect(component.createModalFormValue().assessmentType).toBe('COMPREHENSIVE_EXAM');
+
+      component.onCreateModalFormChange({
+        ...component.createModalFormValue(),
+        titleAr: 'اختبار تحديد المستوى الجديد'
+      });
+      component.saveNewAssessment();
+
+      const postReq = httpTestingController.expectOne('/api/v1/admin/assessments');
+      expect(postReq.request.method).toBe('POST');
+      expect(postReq.request.body.is_placement_test).toBeTrue();
+      expect(postReq.request.body.unit_package_id).toBeNull();
+      expect(postReq.request.body.assessment_type).toBe('COMPREHENSIVE_EXAM');
+      postReq.flush({
+        success: true,
+        data: { _id: 'place_new_1', is_placement_test: true, questions: [] }
+      });
+
+      expect(component.assessmentSaved.emit).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          id: 'place_new_1',
+          isPlacementTest: true,
+          unitId: ''
+        })
+      );
+    });
+
+    it('should toggle Free/Private status on standalone assessment and roll back on HTTP error', () => {
+      const savedEmits: AssessmentAdminItem[] = [];
+      component.assessmentSaved.subscribe((a) => savedEmits.push(a));
+
+      const target = sampleGradeAssessments[1]; // gen_term2, isFree: false
+      component.toggleAssessmentFree(target, null);
+      expect(savedEmits[0].isFree).toBeTrue();
+
+      const patchReq = httpTestingController.expectOne('/api/v1/admin/assessments/gen_term2/toggle-free');
+      expect(patchReq.request.method).toBe('PATCH');
+      patchReq.flush({ message: 'فشل التحديث' }, { status: 500, statusText: 'Server Error' });
+
+      // Must roll back to false
+      expect(savedEmits[savedEmits.length - 1].isFree).toBeFalse();
+    });
+
+    it('should confirm and delete a standalone assessment via deleteStandaloneAssessment', () => {
+      spyOn(component.assessmentDeleted, 'emit');
+      const target = sampleGradeAssessments[0]; // gen_term1
+
+      component.deleteStandaloneAssessment(target);
+      expect(component.confirmDialog().isOpen).toBeTrue();
+      component.proceedConfirm();
+
+      const delReq = httpTestingController.expectOne('/api/v1/admin/assessments/gen_term1');
+      expect(delReq.request.method).toBe('DELETE');
+      delReq.flush({ success: true });
+
+      expect(component.assessmentDeleted.emit).toHaveBeenCalledWith('gen_term1');
+    });
+
+    it('should clear isPlacementTest when switching to HOMEWORK and default null XP to 0 for Placement Tests', () => {
+      component.openCreatePlacementTestModal();
+      expect(component.createModalFormValue().isPlacementTest).toBeTrue();
+
+      // Switching type to HOMEWORK must clear isPlacementTest
+      component.setAssessmentType('HOMEWORK');
+      expect(component.createModalFormValue().assessmentType).toBe('HOMEWORK');
+      expect(component.createModalFormValue().isPlacementTest).toBeFalse();
+
+      // Switching from General Quiz (xpReward: null) to Placement Test should default XP to 0 and allow saving even if XP is cleared
+      component.openCreateGeneralAssessmentModal();
+      expect(component.createModalFormValue().xpReward).toBeNull();
+      component.onCreateModalFormChange({
+        ...component.createModalFormValue(),
+        titleAr: 'تحديد مستوى بدون XP',
+        isPlacementTest: true,
+        xpReward: null
+      });
+      expect(component.createModalFormValue().xpReward).toBe(0);
+
+      // Explicitly clearing xpReward again on a Placement Test should still save cleanly with xp_reward: 0
+      component.onCreateModalFormChange({
+        ...component.createModalFormValue(),
+        xpReward: null
+      });
+      component.saveNewAssessment();
+
+      const postReq = httpTestingController.expectOne('/api/v1/admin/assessments');
+      expect(postReq.request.body.is_placement_test).toBeTrue();
+      expect(postReq.request.body.xp_reward).toBe(0);
+      postReq.flush({ success: true, data: { _id: 'place_zero_xp', is_placement_test: true, questions: [] } });
+    });
+
+    it('should not clobber sibling unit assessment state on concurrent toggleAssessmentFree rollback', () => {
+      const unitWithTwo: UnitPackageAdminItem = {
+        id: 'unit_conc_1',
+        order: 1,
+        titleAr: 'وحدة التزامن',
+        titleEn: 'Concurrency Unit',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        isPublished: true,
+        priceEgp: 200,
+        lectures: [],
+        assessments: [
+          {
+            id: 'asm_c1',
+            unitId: 'unit_conc_1',
+            titleAr: 'كويز 1',
+            type: 'QUIZ',
+            calculatorType: 'NONE',
+            durationMinutes: 15,
+            isFree: false,
+            submissionsCount: 0,
+            questions: []
+          },
+          {
+            id: 'asm_c2',
+            unitId: 'unit_conc_1',
+            titleAr: 'كويز 2',
+            type: 'QUIZ',
+            calculatorType: 'NONE',
+            durationMinutes: 15,
+            isFree: false,
+            submissionsCount: 0,
+            questions: []
+          }
+        ]
+      };
+
+      let currentUnits = [unitWithTwo];
+      fixture.componentRef.setInput('units', currentUnits);
+      fixture.detectChanges();
+
+      component.unitUpdated.subscribe((u) => {
+        currentUnits = currentUnits.map((item) => (item.id === u.id ? u : item));
+        fixture.componentRef.setInput('units', currentUnits);
+        fixture.detectChanges();
+      });
+
+      component.toggleAssessmentFree(unitWithTwo.assessments[0], unitWithTwo);
+      component.toggleAssessmentFree(currentUnits[0].assessments[1], currentUnits[0]);
+
+      const req1 = httpTestingController.expectOne('/api/v1/admin/assessments/asm_c1/toggle-free');
+      const req2 = httpTestingController.expectOne('/api/v1/admin/assessments/asm_c2/toggle-free');
+
+      // Second succeeds, first fails -> rollback of asm_c1 MUST keep asm_c2 as isFree: true
+      req2.flush({ success: true, data: { is_free: true } });
+      req1.flush({ message: 'Server error' }, { status: 500, statusText: 'Server Error' });
+
+      expect(currentUnits[0].assessments.find((a) => a.id === 'asm_c1')?.isFree).toBeFalse();
+      expect(currentUnits[0].assessments.find((a) => a.id === 'asm_c2')?.isFree).toBeTrue();
+    });
+
+    it('should preserve existing isFree, xpReward, isPublished & submissionsCount on restoreDraft and keep unrelated pendingDraft when deleting another unit assessment', () => {
+      const existingStandalone: AssessmentAdminItem = {
+        ...sampleGradeAssessments[0],
+        id: 'gen_with_subs',
+        isFree: true,
+        xpReward: 75,
+        isPublished: true,
+        submissionsCount: 9
+      };
+      fixture.componentRef.setInput('gradeAssessments', [existingStandalone]);
+      fixture.detectChanges();
+
+      component.restoreDraft({
+        draftId: 'gen_with_subs',
+        assessmentId: 'gen_with_subs',
+        titleAr: 'مسودة كويز عام',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        calculatorType: 'NONE',
+        durationMinutes: 25,
+        passPercentage: 60,
+        maxAttempts: 2,
+        isScheduled: false,
+        isPlacementTest: false,
+        requiresTeacherReview: false,
+        totalPoints: 0,
+        questions: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+
+      const restored = component.editorStore.activeAssessment();
+      expect(restored?.isFree).toBeTrue();
+      expect(restored?.xpReward).toBe(75);
+      expect(restored?.isPublished).toBeTrue();
+      expect(restored?.submissionsCount).toBe(9);
+      component.closeAssessmentEditor();
+
+      // Unrelated pendingDraft must survive deleting a different unit assessment
+      component.pendingDraft.set({
+        draftId: 'gen_with_subs',
+        assessmentId: 'gen_with_subs',
+        titleAr: 'مسودة أخرى',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        calculatorType: 'NONE',
+        durationMinutes: 20,
+        passPercentage: 60,
+        maxAttempts: 1,
+        isScheduled: false,
+        isPlacementTest: false,
+        requiresTeacherReview: false,
+        totalPoints: 0,
+        questions: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+
+      const dummyUnit: UnitPackageAdminItem = {
+        id: 'u_del_1',
+        order: 1,
+        titleAr: 'وحدة',
+        titleEn: 'Unit',
+        curriculum: 'EGYPTIAN',
+        gradeLevel: 'SEC_3',
+        term: 'TERM_1',
+        type: 'STUDY_UNIT',
+        isPublished: true,
+        priceEgp: 100,
+        lectures: [],
+        assessments: [
+          {
+            id: 'asm_other_del',
+            unitId: 'u_del_1',
+            titleAr: 'كويز آخر',
+            type: 'QUIZ',
+            calculatorType: 'NONE',
+            durationMinutes: 15,
+            submissionsCount: 0,
+            questions: []
+          }
+        ]
+      };
+      component.deleteAssessment(dummyUnit, 'asm_other_del');
+      component.proceedConfirm();
+      const delReq = httpTestingController.expectOne('/api/v1/admin/assessments/asm_other_del');
+      delReq.flush({ success: true });
+
+      expect(component.pendingDraft()?.draftId).toBe('gen_with_subs');
     });
   });
 });

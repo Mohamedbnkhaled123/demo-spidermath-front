@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AssessmentDraftService } from './assessment-draft.service';
 import { spiderMathDb } from './spider-math-db';
 import { AssessmentDraft } from './assessment-draft.models';
-import { AssessmentStudioComponent } from '../../features/super-admin-dashboard/assessment-studio/assessment-studio.component';
+import { CurriculumStudioComponent } from '../../features/super-admin-dashboard/curriculum-studio/curriculum-studio.component';
 import { HttpClient } from '@angular/common/http';
 import { LangService } from '../seo-theme-i18n/lang.service';
 import { of } from 'rxjs';
@@ -213,7 +213,7 @@ describe('Milestone 2 Challenger Stress Harness', () => {
   });
 
   describe('Adversarial 1-Click Restoration & Data Integrity', () => {
-    let component: AssessmentStudioComponent;
+    let component: CurriculumStudioComponent;
     let fixture: any;
 
     const mockHttp = {
@@ -233,7 +233,7 @@ describe('Milestone 2 Challenger Stress Harness', () => {
     beforeEach(async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [AssessmentStudioComponent],
+        imports: [CurriculumStudioComponent],
         providers: [
           AssessmentDraftService,
           { provide: HttpClient, useValue: mockHttp },
@@ -241,8 +241,12 @@ describe('Milestone 2 Challenger Stress Harness', () => {
         ]
       }).compileComponents();
 
-      fixture = TestBed.createComponent(AssessmentStudioComponent);
+      fixture = TestBed.createComponent(CurriculumStudioComponent);
       component = fixture.componentInstance;
+      fixture.componentRef.setInput('units', []);
+      fixture.componentRef.setInput('selectedCurriculum', 'EGYPTIAN');
+      fixture.componentRef.setInput('selectedGrade', 'SEC_3');
+      fixture.componentRef.setInput('selectedTerm', 'TERM_1');
       fixture.detectChanges();
     });
 
@@ -268,12 +272,12 @@ describe('Milestone 2 Challenger Stress Harness', () => {
       };
 
       expect(() => component.restoreDraft(minimalDraft)).not.toThrow();
-      expect(component.isEditorOpen()).toBeTrue();
-      expect(component.editorActiveTab()).toBe('QUESTIONS');
-      expect(component.activeAssessment()?.curriculum).toBe('INTERNATIONAL');
-      expect(component.activeAssessment()?.gradeLevel).toBe('IGCSE_AL');
-      expect(component.activeAssessment()?.calculatorType).toBe('DESMOS');
-      expect(component.activeAssessment()?.isPlacementTest).toBeTrue();
+      expect(component.isAssessmentEditorOpen()).toBeTrue();
+      expect(component.editorStore.editorActiveTab()).toBe('QUESTIONS');
+      expect(component.editorStore.activeAssessment()?.curriculum).toBe('INTERNATIONAL');
+      expect(component.editorStore.activeAssessment()?.gradeLevel).toBe('IGCSE_AL');
+      expect(component.editorStore.activeAssessment()?.calculatorType).toBe('DESMOS');
+      expect(component.editorStore.activeAssessment()?.isPlacementTest).toBeTrue();
       expect(component.newQuestionTextAr()).toBe('');
       expect(component.editingQuestionId()).toBeNull();
     });
@@ -334,11 +338,11 @@ describe('Milestone 2 Challenger Stress Harness', () => {
 
       component.restoreDraft(richDraft);
 
-      const asm = component.activeAssessment();
+      const asm = component.editorStore.activeAssessment();
       expect(asm).toBeTruthy();
       expect(asm?.titleAr).toBe('امتحان تفاضل متقدم مع ورقة قوانين');
       expect(asm?.referenceSheetUrl).toBe('https://cdn.spider-math.com/formula_sheet.pdf');
-      expect(component.isRefSheetActiveInEditor()).toBeTrue();
+      expect(component.isRefSheetActiveInCurriculum()).toBeTrue();
       expect(asm?.questions.length).toBe(2);
       expect(asm?.questions[0].questionImageUrl).toBe('https://cdn.spider-math.com/integral.png');
       expect(asm?.questions[1].type).toBe('ESSAY');
@@ -349,7 +353,7 @@ describe('Milestone 2 Challenger Stress Harness', () => {
       expect(component.newQuestionImageUrl()).toBe('https://cdn.spider-math.com/composer.png');
       expect(component.newQuestionOptions()).toEqual(['خيار أ', 'خيار ب', 'خيار ج', 'خيار د']);
       expect(component.newQuestionCorrectIndex()).toBe(1);
-      expect(component.newQuestionYoutubeUrl()).toBe('https://youtube.com/watch?v=mock123');
+      expect(component.editorStore.newQuestionYoutubeUrl()).toBe('https://youtube.com/watch?v=mock123');
     });
   });
 });

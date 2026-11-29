@@ -65,6 +65,48 @@
     <!-- 3. Global Action Bar Controls -->
     <div class="flex items-center gap-2 sm:gap-3">
 
+      <!-- Instant Role Switcher (Desktop xl+, shown when authenticated) -->
+      @if (authService.isAuthenticated()) {
+        <div class="hidden xl:flex items-center gap-1 p-1 rounded-xl border border-surface-border/70 bg-surface-card/70 shadow-sm">
+          <button
+            type="button"
+            (click)="switchDemoRole('STUDENT')"
+            [disabled]="demoAuth.isSwitchingRole()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60"
+            [class.bg-brand-gold]="authService.isStudent()"
+            [class.text-slate-950]="authService.isStudent()"
+            [class.text-text-secondary]="!authService.isStudent()"
+            [class.hover:text-text-primary]="!authService.isStudent()"
+          >
+            {{ langService.isArabic() ? 'طالب' : 'Student' }}
+          </button>
+          <button
+            type="button"
+            (click)="switchDemoRole('PARENT')"
+            [disabled]="demoAuth.isSwitchingRole()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60"
+            [class.bg-brand-gold]="authService.isParent()"
+            [class.text-slate-950]="authService.isParent()"
+            [class.text-text-secondary]="!authService.isParent()"
+            [class.hover:text-text-primary]="!authService.isParent()"
+          >
+            {{ langService.isArabic() ? 'ولي أمر' : 'Parent' }}
+          </button>
+          <button
+            type="button"
+            (click)="switchDemoRole('SUPER_ADMIN')"
+            [disabled]="demoAuth.isSwitchingRole()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60"
+            [class.bg-brand-gold]="authService.isSuperAdmin()"
+            [class.text-slate-950]="authService.isSuperAdmin()"
+            [class.text-text-secondary]="!authService.isSuperAdmin()"
+            [class.hover:text-text-primary]="!authService.isSuperAdmin()"
+          >
+            {{ langService.isArabic() ? 'معلمة' : 'Teacher' }}
+          </button>
+        </div>
+      }
+
       <!-- Visitor CTA Get Started (Metallic Gold Button) -->
       @if (!authService.isAuthenticated()) {
         <a
@@ -160,6 +202,7 @@
         (toggleThemeRequested)="toggleTheme()"
         (toggleNotificationsRequested)="toggleNotifications()"
         (navigateSectionRequested)="navigateToSection($event)"
+        (switchRoleRequested)="switchDemoRole($event)"
         (logoutRequested)="logout()"
       />
     }

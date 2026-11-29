@@ -19,9 +19,8 @@ import { HeaderAuthControlsComponent } from './header-auth-controls/header-auth-
 import { HeaderMobileDrawerComponent } from './header-mobile-drawer/header-mobile-drawer.component';
 import { ThemeService } from '../../../core/seo-theme-i18n/theme.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { AuthService } from '../../../core/auth/auth.service';
-import { AdminAccessPortalService } from '../../../core/auth/admin-access-portal.service';
-import { RapidClickTracker } from '../../../core/utils/rapid-click-trigger.util';
+import { AuthService, UserRole } from '../../../core/auth/auth.service';
+import { DemoAuthService } from '../../../core/auth/demo-auth.service';
 import { SeoMetaService } from '../../../core/seo-theme-i18n/seo-meta.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ViewTransitionService } from '../../../core/services/view-transition.service';
@@ -46,15 +45,13 @@ export class BrandHeaderComponent implements OnDestroy {
   readonly themeService = inject(ThemeService);
   readonly langService = inject(LangService);
   readonly authService = inject(AuthService);
+  readonly demoAuth = inject(DemoAuthService);
   readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly injector = inject(Injector);
-  private readonly adminAccessPortal = inject(AdminAccessPortalService);
   private readonly seoMetaService = inject(SeoMetaService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly viewTransition = inject(ViewTransitionService);
-
-  private readonly navLogoTracker = new RapidClickTracker(12);
 
   readonly isAuthModalOpen = signal<boolean>(false);
   readonly isMobileMenuOpen = signal<boolean>(false);
@@ -102,27 +99,22 @@ export class BrandHeaderComponent implements OnDestroy {
     };
   });
 
-  ngOnDestroy(): void {
-    this.navLogoTracker.reset();
-  }
+  ngOnDestroy(): void {}
 
   onNavLogoClick(event?: Event): void {
     if (event) {
       event.preventDefault();
       event.stopPropagation();
     }
-    this.navLogoTracker.handleClick(
-      event,
-      () => {
-        this.closeMobileMenu();
-        this.adminAccessPortal.openDeveloperPortal();
-      },
-      () => {
-        this.closeMobileMenu();
-        const target = this.activePortal() ? this.activePortal()!.route : '/';
-        this.router.navigateByUrl(target);
-      }
-    );
+    this.closeMobileMenu();
+    const target = this.activePortal() ? this.activePortal()!.route : '/';
+    this.router.navigateByUrl(target);
+  }
+
+  switchDemoRole(role: UserRole): void {
+    if (this.demoAuth.isSwitchingRole() || this.authService.currentRole() === role) return;
+    this.closeMobileMenu();
+    this.demoAuth.switchToRole(role).subscribe();
   }
 
   toggleTheme(): void {

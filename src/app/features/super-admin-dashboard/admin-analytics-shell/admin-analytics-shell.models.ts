@@ -3,7 +3,7 @@
  * Phase 14: Admin Analytics Shell Models
  */
 
-export type AdminTab = 'analytics' | 'curriculum' | 'assessments' | 'grading' | 'students' | 'leads_cms';
+export type AdminTab = 'analytics' | 'curriculum' | 'grading' | 'students' | 'leads_cms';
 
 export interface AnalyticsSnapshot {
   readonly registeredStudents: number;

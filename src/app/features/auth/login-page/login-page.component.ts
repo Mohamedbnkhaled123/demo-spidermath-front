@@ -1,496 +1,81 @@
-import {
-  Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy, PLATFORM_ID, NgZone
-} from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { AuthService } from '../../../core/auth/auth.service';
-import { DeviceFingerprintService } from '../../../core/auth/device-fingerprint.service';
-import {
-  DeviceApprovalPollerService, IDeviceApprovalCheckResult, IDeviceApprovalPollHandle
-} from '../../../core/auth/device-approval-poller.service';
-import { mapRawAuthUserToDto } from '../../../core/auth/auth-user-mapper.util';
+import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { DemoAuthService } from '../../../core/auth/demo-auth.service';
+import { UserRole } from '../../../core/auth/auth.service';
 import { LangService } from '../../../core/seo-theme-i18n/lang.service';
-import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
-import { CurriculumCode, AcademicTermCode, curriculumHasTerms } from '../../../core/constants/curriculum-tree.constant';
-import { PublicDiscoveryService } from '../../../core/services/public-discovery.service';
-import { ensureGoogleGsiScriptLoaded } from '../../../core/auth/google-gsi.util';
-import {
-  getPendingPlacementResult, buildPlacementResultReturnUrl, isValidMongoObjectId
-} from '../../../core/utils/pending-placement.util';
-import {
-  LoginTab,
-  StudentAuthMode,
-  IntlDivisionCode
-} from './login-page.models';
-import {
-  resolvePlacementLoginInitState,
-  isDevicePendingApprovalError,
-  syncLocalStudentAvatar,
-  extractAuthErrorMessage,
-  requestGoogleOAuthAccessToken,
-  buildCompleteProfileQueryParams,
-  resolveRoleMismatchAction
-} from './login-page.util';
-import {
-  LoginStudentSignupTabComponent, IDirectRegistrationSuccess
-} from './login-student-signup-tab/login-student-signup-tab.component';
+import { AppIconComponent, AppIconName } from '../../../shared/components/app-icon/app-icon.component';
+
+interface InstantRoleCard {
+  readonly role: UserRole;
+  readonly icon: AppIconName;
+  readonly titleAr: string;
+  readonly titleEn: string;
+  readonly subtitleAr: string;
+  readonly subtitleEn: string;
+  readonly badgeAr: string;
+  readonly badgeEn: string;
+}
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppIconComponent, LoginStudentSignupTabComponent],
+  imports: [CommonModule, RouterLink, AppIconComponent],
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class LoginPageComponent implements OnInit, OnDestroy {
-  private readonly platformId = inject(PLATFORM_ID);
-  private readonly authService = inject(AuthService);
-  private readonly fingerprintService = inject(DeviceFingerprintService);
-  private readonly devicePoller = inject(DeviceApprovalPollerService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly http = inject(HttpClient);
-  private readonly discoveryService = inject(PublicDiscoveryService);
-  private readonly ngZone = inject(NgZone);
+export class LoginPageComponent {
+  readonly demoAuth = inject(DemoAuthService);
   readonly langService = inject(LangService);
-
-  readonly activeTab = signal<LoginTab>('student');
-  readonly studentAuthMode = signal<StudentAuthMode>('login');
-  readonly isFromPlacementTest = signal<boolean>(false);
-  readonly placementAttemptId = signal<string | null>(null);
-  private hasExplicitPlacementTerm = false;
-
-  readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
 
-  readonly isPendingApprovalModalOpen = signal<boolean>(false);
-  readonly pendingDeviceUuid = signal<string>('');
-  readonly pendingStudentId = signal<string>('');
-  readonly pendingStudentCode = signal<string>('');
-  readonly isCheckingApproval = signal<boolean>(false);
-  private approvalPollHandle: IDeviceApprovalPollHandle | null = null;
-
-  readonly isGoogleAuthenticating = signal<boolean>(false);
-  readonly googleAuthErrorMessage = signal<string | null>(null);
-  readonly unregisteredGoogleEmail = signal<string | null>(null);
-
-  readonly studentHaCode = signal<string>('');
-  readonly parentPhone = signal<string>('');
-  readonly parentStudentCode = signal<string>('');
-
-  // Shared Academic Track State (pre-filled from placement test & synced with Signup Tab)
-  readonly regCountry = signal<string>('EG');
-  readonly regCurriculum = signal<CurriculumCode>('EGYPTIAN');
-  readonly regGradeLevel = signal<string>('SEC_3');
-  readonly regAcademicTerm = signal<AcademicTermCode>('TERM_1');
-  readonly regSelectedIntlDivision = signal<IntlDivisionCode>('AMERICAN_CURRICULUM');
-  readonly regHasTerms = computed<boolean>(() => curriculumHasTerms(this.regCurriculum()));
-
-  readonly regAvailableGrades = computed(() => {
-    const curr = this.regCurriculum();
-    const subFilter = curr === 'GULF'
-      ? this.regCountry()
-      : (curr === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
-    return this.discoveryService.getAvailableGradesForCurriculum(curr, true, subFilter);
-  });
-
-  ngOnInit(): void {
-    const qp = this.route.snapshot.queryParams;
-    const initState = resolvePlacementLoginInitState(qp, getPendingPlacementResult());
-
-    if (initState.isFromPlacementTest) {
-      this.isFromPlacementTest.set(true);
-      this.placementAttemptId.set(initState.attemptId);
-      if (initState.curriculum) this.regCurriculum.set(initState.curriculum);
-      if (initState.country) this.regCountry.set(initState.country);
-      if (initState.intlDivision) this.regSelectedIntlDivision.set(initState.intlDivision);
-      if (initState.gradeLevel) this.regGradeLevel.set(initState.gradeLevel);
-      if (initState.academicTerm) {
-        this.hasExplicitPlacementTerm = true;
-        this.regAcademicTerm.set(initState.academicTerm);
-      }
-      if (initState.forceSignupMode) this.studentAuthMode.set('signup');
+  readonly roleCards: ReadonlyArray<InstantRoleCard> = [
+    {
+      role: 'STUDENT',
+      icon: 'graduation-cap',
+      titleAr: 'الدخول كطالب',
+      titleEn: 'Enter as Student',
+      subtitleAr: 'الصف الأول الثانوي — المنهج المصري (كود HA1001)',
+      subtitleEn: '1st Secondary — Egyptian Curriculum (Code HA1001)',
+      badgeAr: 'أولى ثانوي',
+      badgeEn: 'Sec 1'
+    },
+    {
+      role: 'PARENT',
+      icon: 'shield',
+      titleAr: 'الدخول كولي أمر',
+      titleEn: 'Enter as Parent',
+      subtitleAr: 'متابعة مستوى الطالب، الدرجات، والالتزام بالمحاضرات',
+      subtitleEn: 'Track student progress, grades, and lecture completion',
+      badgeAr: 'ولي الأمر',
+      badgeEn: 'Parent'
+    },
+    {
+      role: 'SUPER_ADMIN',
+      icon: 'settings',
+      titleAr: 'الدخول كمعلمة (لوحة الإدارة)',
+      titleEn: 'Enter as Teacher (Admin Dashboard)',
+      subtitleAr: 'إدارة الوحدات، المحاضرات، الكويزات، التصحيح، والاشتراكات',
+      subtitleEn: 'Manage units, lectures, quizzes, grading, and subscriptions',
+      badgeAr: 'لوحة التحكم',
+      badgeEn: 'Admin'
     }
+  ];
 
-    this.discoveryService.loadActiveGradesAndTracks().subscribe();
-    this.discoveryService.getLandingData().subscribe((data) => {
-      if (data?.activeAcademicTerm && !this.hasExplicitPlacementTerm) {
-        this.regAcademicTerm.set(data.activeAcademicTerm);
-      }
-    });
-    if (isPlatformBrowser(this.platformId)) {
-      ensureGoogleGsiScriptLoaded().catch(() => {});
-    }
-
-    if (this.authService.isPendingDeviceApproval()) {
-      const pendingCtx = this.authService.pendingDeviceContext();
-      this.pendingDeviceUuid.set(pendingCtx?.deviceUuid || this.fingerprintService.getExistingDeviceUuidSync());
-      this.pendingStudentId.set(pendingCtx?.studentId || '');
-      this.pendingStudentCode.set(pendingCtx?.studentCode || '');
-      this.isPendingApprovalModalOpen.set(true);
-      this.startApprovalPolling();
-    }
-
-    const roleAction = resolveRoleMismatchAction(qp, this.router.url);
-    if (roleAction.action === 'admin_stop') {
-      if (roleAction.errorMessage) this.errorMessage.set(roleAction.errorMessage);
-      return;
-    }
-    if (roleAction.action === 'parent_tab') {
-      this.activeTab.set('parent');
-      return;
-    }
-
-    if (this.authService.isAuthenticated()) {
-      if (this.authService.isStudent()) { this.navigateStudentAfterAuth(); return; }
-      if (this.authService.isParent()) { this.router.navigateByUrl('/parent'); return; }
-      if (this.authService.isSuperAdmin()) { this.router.navigateByUrl('/admin'); return; }
-    }
-
-    if (this.router.url.includes('parent')) this.activeTab.set('parent');
-  }
-
-  ngOnDestroy(): void {
-    this.stopApprovalPolling();
-  }
-
-  startApprovalPolling(): void {
-    this.stopApprovalPolling();
-    this.approvalPollHandle = this.devicePoller.startPolling({
-      intervalMs: 4000,
-      context: this.getPendingDeviceContext(),
-      onApproved: (result) => this.handleDeviceApproved(result)
-    });
-  }
-
-  pollDeviceApprovalStatus(isManual = false): void {
-    if (isManual) this.isCheckingApproval.set(true);
-    this.devicePoller.checkOnce(this.getPendingDeviceContext()).subscribe({
-      next: (result) => {
-        if (isManual) this.isCheckingApproval.set(false);
-        if (result.isApproved && result.token && result.user) {
-          this.handleDeviceApproved(result);
-        }
-      },
-      error: () => {
-        if (isManual) this.isCheckingApproval.set(false);
-      }
-    });
-  }
-
-  closePendingApprovalModal(): void {
-    this.stopApprovalPolling();
-    this.isPendingApprovalModalOpen.set(false);
-    this.pendingStudentId.set('');
-    this.pendingStudentCode.set('');
-    this.authService.setPendingDeviceApproval(false);
-  }
-
-  setTab(tab: LoginTab): void {
-    this.activeTab.set(tab);
-    this.clearAuthFeedback();
-  }
-
-  setStudentAuthMode(mode: StudentAuthMode): void {
-    this.studentAuthMode.set(mode);
-    this.clearAuthFeedback();
-  }
-
-  onRegCurriculumChange(code: CurriculumCode): void {
-    this.regCurriculum.set(code);
-    if (code === 'GULF' && !['SA', 'QA', 'AE', 'KW'].includes(this.regCountry())) {
-      this.regCountry.set('SA');
-    } else if (code === 'EGYPTIAN' && this.regCountry() !== 'EG') {
-      this.regCountry.set('EG');
-    }
-    const grades = this.regAvailableGrades();
-    if (grades.length > 0) {
-      this.regGradeLevel.set(grades[0].code);
-    } else {
-      const subFilter = code === 'GULF'
-        ? this.regCountry()
-        : (code === 'INTERNATIONAL' ? this.regSelectedIntlDivision() : undefined);
-      const fallback = this.discoveryService.getAvailableGradesForCurriculum(code, false, subFilter);
-      this.regGradeLevel.set(fallback.length > 0 ? fallback[0].code : '');
-    }
-  }
-
-  onRegGulfCountryChange(countryCode: string): void {
-    this.regCountry.set(countryCode);
-    const grades = this.regAvailableGrades();
-    if (grades.length > 0) this.regGradeLevel.set(grades[0].code);
-  }
-
-  onRegIntlDivisionChange(divCode: IntlDivisionCode): void {
-    this.regSelectedIntlDivision.set(divCode);
-    const grades = this.regAvailableGrades();
-    if (grades.length > 0) this.regGradeLevel.set(grades[0].code);
-  }
-
-  onDirectRegistrationSuccess(event: IDirectRegistrationSuccess): void {
-    this.authService.setSession(event.token, event.user);
-    this.navigateStudentAfterAuth();
-  }
-
-  async triggerGoogleOAuth(intent: StudentAuthMode): Promise<void> {
+  enterAsRole(role: UserRole): void {
+    if (this.demoAuth.isSwitchingRole()) return;
     this.errorMessage.set(null);
-    this.googleAuthErrorMessage.set(null);
-    this.unregisteredGoogleEmail.set(null);
-    await requestGoogleOAuthAccessToken(
-      (token) => this.ngZone.run(() => this.handleVerifiedGoogleToken(token, intent)),
-      (msg) => this.ngZone.run(() => this.googleAuthErrorMessage.set(msg))
-    );
-  }
-
-  async handleVerifiedGoogleToken(accessToken: string, intent: StudentAuthMode): Promise<void> {
-    this.isGoogleAuthenticating.set(true);
-    this.googleAuthErrorMessage.set(null);
-    this.unregisteredGoogleEmail.set(null);
-
-    const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
-    const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
-
-    this.http.post<{
-      success: boolean;
-      data: {
-        isNewUser: boolean;
-        isProfileCompleted: boolean;
-        isPendingApproval?: boolean;
-        token: string;
-        user: any;
-      };
-    }>('/api/v1/auth/google-login', {
-      idToken: accessToken,
-      deviceUuid: deviceIdentity.deviceUuid,
-      deviceType: deviceIdentity.deviceType,
-      browserInfo: deviceIdentity.browserInfo,
-      ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),
-      intent
-    }).subscribe({
-      next: (res) => {
-        this.isGoogleAuthenticating.set(false);
-        const data = res.data;
-        if (data.isPendingApproval) {
-          this.openPendingApprovalModal({
-            deviceUuid: deviceIdentity.deviceUuid,
-            studentId: (data as any).studentId,
-            studentCode: (data as any).studentCode
-          });
-          return;
-        }
-        if (data.token && data.user) {
-          const userPayload = mapRawAuthUserToDto(data.user, {
-            defaultRole: 'STUDENT',
-            defaultCountry: 'EG',
-            defaultTotalXp: 0
-          });
-          this.authService.setSession(data.token, userPayload);
-
-          if (!data.isProfileCompleted) {
-            this.router.navigate(['/complete-profile'], {
-              queryParams: buildCompleteProfileQueryParams({
-                fullName: data.user.fullName || data.user.full_name || '',
-                isFromPlacementTest: this.isFromPlacementTest(),
-                attemptId: this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null,
-                curriculum: this.regCurriculum(),
-                gradeLevel: this.regGradeLevel(),
-                academicTerm: this.regAcademicTerm(),
-                targetReturnUrl: this.resolveStudentPostAuthUrl()
-              })
-            });
-          } else {
-            this.navigateStudentAfterAuth();
-          }
-        }
-      },
+    this.demoAuth.switchToRole(role).subscribe({
       error: (err) => {
-        this.isGoogleAuthenticating.set(false);
-        if (isDevicePendingApprovalError(err)) {
-          const details = err.error?.error?.details;
-          this.openPendingApprovalModal({
-            deviceUuid: deviceIdentity.deviceUuid,
-            studentId: details?.studentId,
-            studentCode: details?.studentCode
-          });
-          return;
-        }
-        if (err.status === 404 && intent === 'login') {
-          this.unregisteredGoogleEmail.set('unregistered');
-          this.googleAuthErrorMessage.set('الحساب غير مسجل. أنشئ حساباً.');
-        } else {
-          this.googleAuthErrorMessage.set(extractAuthErrorMessage(err, 'خطأ في التحقق من Google. أعد المحاولة.'));
-        }
+        this.errorMessage.set(
+          err?.error?.error?.message ||
+            err?.error?.message ||
+            (this.langService.isArabic()
+              ? 'تعذر الدخول حالياً. تأكد من اتصال السيرفر ثم أعد المحاولة.'
+              : 'Unable to sign in right now. Please try again.')
+        );
       }
     });
-  }
-
-  switchToSignUpAndTriggerGoogle(): void {
-    this.studentAuthMode.set('signup');
-    this.googleAuthErrorMessage.set(null);
-    this.unregisteredGoogleEmail.set(null);
-    this.triggerGoogleOAuth('signup');
-  }
-
-  async submitStudentLogin(): Promise<void> {
-    const code = this.studentHaCode().trim().toUpperCase();
-    if (!code) {
-      this.errorMessage.set('أدخل كود الطالب (HAxxxx)');
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.errorMessage.set(null);
-
-    const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
-    const attemptId = this.placementAttemptId() || getPendingPlacementResult()?.attemptId || null;
-
-    this.http.post<{ success: boolean; data: { token: string; user: any } }>(
-      '/api/v1/auth/student-code-login',
-      {
-        student_ha_code: code,
-        ...(isValidMongoObjectId(attemptId) ? { placementAttemptId: attemptId! } : {}),
-        deviceUuid: deviceIdentity.deviceUuid
-      }
-    ).subscribe({
-      next: (res) => {
-        this.isSubmitting.set(false);
-        if (res?.data?.token && res?.data?.user) {
-          const u = res.data.user;
-          const resolvedAvatar = syncLocalStudentAvatar(
-            u.student_ha_code || u.studentCode || code || '',
-            u.avatar_url || u.avatarUrl
-          );
-          const userPayload = mapRawAuthUserToDto(u, {
-            defaultRole: 'STUDENT',
-            defaultCountry: 'EG',
-            defaultTotalXp: 0,
-            fallbackAvatarUrl: resolvedAvatar
-          });
-          this.authService.setSession(res.data.token, userPayload);
-          this.navigateStudentAfterAuth();
-        } else {
-          this.errorMessage.set('كود الطالب غير صحيح.');
-        }
-      },
-      error: (err) => {
-        this.isSubmitting.set(false);
-        if (isDevicePendingApprovalError(err)) {
-          const details = err.error?.error?.details;
-          this.openPendingApprovalModal({
-            deviceUuid: deviceIdentity.deviceUuid,
-            studentId: details?.studentId,
-            studentCode: details?.studentCode || code
-          });
-          return;
-        }
-        this.errorMessage.set(extractAuthErrorMessage(err, 'كود الطالب غير صحيح.'));
-      }
-    });
-  }
-
-  async submitParentLogin(): Promise<void> {
-    const phone = this.parentPhone().trim();
-    const code = this.parentStudentCode().trim().toUpperCase();
-    if (!phone || !code) {
-      this.errorMessage.set('أدخل الهاتف وكود الطالب.');
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.errorMessage.set(null);
-    const deviceIdentity = await this.fingerprintService.getOrCreateDeviceIdentity();
-
-    this.http.post<{ success: boolean; data: any }>('/api/v1/auth/parent-activate-login', {
-      parentPhone: phone,
-      studentCode: code,
-      deviceUuid: deviceIdentity.deviceUuid
-    }).subscribe({
-      next: (res) => {
-        this.isSubmitting.set(false);
-        if (res?.data?.token) {
-          this.authService.setSession(res.data.token, {
-            _id: res.data.parent?.id || 'parent_user',
-            full_name: res.data.parent?.fullName || 'ولي أمر الطالب',
-            email: 'parent@spidermath.com',
-            role: 'PARENT'
-          });
-          this.router.navigateByUrl('/parent');
-        } else {
-          this.errorMessage.set('البيانات غير مطابقة.');
-        }
-      },
-      error: (err) => {
-        this.isSubmitting.set(false);
-        this.errorMessage.set(extractAuthErrorMessage(err, 'البيانات غير مطابقة.'));
-      }
-    });
-  }
-
-  switchToGuest(): void {
-    this.authService.clearSession('/');
-  }
-
-  private openPendingApprovalModal(params: { deviceUuid: string; studentId?: string | null; studentCode?: string | null }): void {
-    const studentId = params.studentId?.trim() || '';
-    const studentCode = params.studentCode?.trim().toUpperCase() || '';
-    this.pendingDeviceUuid.set(params.deviceUuid);
-    this.pendingStudentId.set(studentId);
-    this.pendingStudentCode.set(studentCode);
-    this.isPendingApprovalModalOpen.set(true);
-    this.authService.setPendingDeviceApproval(true, {
-      deviceUuid: params.deviceUuid,
-      studentId: studentId || undefined,
-      studentCode: studentCode || undefined
-    });
-    this.startApprovalPolling();
-  }
-
-  private handleDeviceApproved(result: IDeviceApprovalCheckResult): void {
-    if (!result.token || !result.user) return;
-    this.stopApprovalPolling();
-    this.isPendingApprovalModalOpen.set(false);
-    this.pendingStudentId.set('');
-    this.pendingStudentCode.set('');
-    this.authService.setPendingDeviceApproval(false);
-    this.authService.setSession(result.token, result.user);
-    this.navigateStudentAfterAuth();
-  }
-
-  private stopApprovalPolling(): void {
-    this.approvalPollHandle?.stop();
-    this.approvalPollHandle = null;
-  }
-
-  private getPendingDeviceContext() {
-    return {
-      deviceUuid: this.pendingDeviceUuid() || this.fingerprintService.getExistingDeviceUuidSync(),
-      studentId: this.pendingStudentId() || undefined,
-      studentCode: this.pendingStudentCode() || undefined
-    };
-  }
-
-  private clearAuthFeedback(): void {
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.googleAuthErrorMessage.set(null);
-    this.unregisteredGoogleEmail.set(null);
-  }
-
-  private resolveStudentPostAuthUrl(): string {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    if (returnUrl && returnUrl.startsWith('/')) return returnUrl;
-    const pending = getPendingPlacementResult();
-    if (this.isFromPlacementTest() || pending) {
-      return buildPlacementResultReturnUrl(this.placementAttemptId() || pending?.attemptId || null);
-    }
-    return '/student';
-  }
-
-  private navigateStudentAfterAuth(): void {
-    this.router.navigateByUrl(this.resolveStudentPostAuthUrl());
   }
 }

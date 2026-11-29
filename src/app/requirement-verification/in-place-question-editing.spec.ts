@@ -1,28 +1,27 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { AssessmentStudioComponent } from '../features/super-admin-dashboard/assessment-studio/assessment-studio.component';
 import { CurriculumStudioComponent } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.component';
-import { AssessmentItem } from '../features/super-admin-dashboard/assessment-studio/assessment-studio.models';
 import { AssessmentAdminItem } from '../features/super-admin-dashboard/curriculum-studio/curriculum-studio.models';
 import { getMcqOptionLabel, cleanOptionText } from '../shared/utils/option-formatter.util';
 
 describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering', () => {
-  let component: AssessmentStudioComponent;
-  let fixture: ComponentFixture<AssessmentStudioComponent>;
+  let component: CurriculumStudioComponent;
+  let fixture: ComponentFixture<CurriculumStudioComponent>;
 
-  const mockAssessment: AssessmentItem = {
+  const mockAssessment: AssessmentAdminItem = {
     id: 'asm_inplace_test',
+    unitId: 'unit_inplace_1',
     titleAr: 'امتحان التفاضل والتكامل الشامل',
     titleEn: 'Calculus Comprehensive Exam',
     curriculum: 'EGYPTIAN',
     gradeLevel: 'SEC_3',
     term: 'TERM_1',
+    type: 'COMPREHENSIVE_EXAM',
     calculatorType: 'DESMOS',
     durationMinutes: 60,
     passPercentage: 50,
     maxAttempts: 1,
-    totalPoints: 15,
     isPublished: true,
     isPlacementTest: false,
     submissionsCount: 0,
@@ -60,20 +59,24 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AssessmentStudioComponent, CurriculumStudioComponent],
+      imports: [CurriculumStudioComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(AssessmentStudioComponent);
+    fixture = TestBed.createComponent(CurriculumStudioComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('units', []);
+    fixture.componentRef.setInput('selectedCurriculum', 'EGYPTIAN');
+    fixture.componentRef.setInput('selectedGrade', 'SEC_3');
+    fixture.componentRef.setInput('selectedTerm', 'TERM_1');
     await component.draftService.clearAllDrafts();
-    component.openEditor(JSON.parse(JSON.stringify(mockAssessment)), 'QUESTIONS');
+    component.openAssessmentEditor(JSON.parse(JSON.stringify(mockAssessment)));
     fixture.detectChanges();
   });
 
   it('REQ-1: should format MCQ options with canonical a:, b:, c:, d: labels with lowercase class in read-only cards', () => {
     const hostEl: HTMLElement = fixture.nativeElement;
-    const q1Card = hostEl.querySelector('#question-card-q_item_1');
+    const q1Card = hostEl.querySelector('#curriculum-question-q_item_1');
     expect(q1Card).toBeTruthy();
 
     const textContent = q1Card?.textContent || '';
@@ -99,11 +102,11 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     expect(component.editingQuestionId()).toBe('q_item_2');
 
     const hostEl: HTMLElement = fixture.nativeElement;
-    const q2Card = hostEl.querySelector('#question-card-q_item_2');
+    const q2Card = hostEl.querySelector('#curriculum-question-q_item_2');
     expect(q2Card).toBeTruthy();
 
-    // Inline editor exists inside card #question-card-q_item_2
-    const inlineEditor = q2Card?.querySelector('[data-testid="inline-question-editor"]');
+    // Inline editor exists inside card #curriculum-question-q_item_2
+    const inlineEditor = q2Card?.querySelector('[data-testid="curriculum-inline-question-editor"]');
     expect(inlineEditor).toBeTruthy();
 
     // Card contains edit title without extra 'تعديل في المكان' fluff badge
@@ -124,7 +127,7 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     });
 
     // Top banner informs user that editing is taking place in-place below
-    const topBanner = hostEl.querySelector('[data-testid="editing-in-place-top-banner"]');
+    const topBanner = hostEl.querySelector('[data-testid="curriculum-editing-in-place-banner"]');
     expect(topBanner).toBeTruthy();
     expect(topBanner?.textContent).toContain('تعديل السؤال الحالي بالامتحان يتم في مكانه');
   });
@@ -140,7 +143,7 @@ describe('Requirement: In-Place Question Editing & a:, b:, c:, d: MCQ Lettering'
     component.newQuestionCorrectIndex.set(2);
     component.newQuestionPoints.set(10);
 
-    const saved = component.saveQuestion(false);
+    const saved = component.editorStore.saveQuestion(false, 'curriculum-question-');
     expect(saved).toBeTrue();
     fixture.detectChanges();
 

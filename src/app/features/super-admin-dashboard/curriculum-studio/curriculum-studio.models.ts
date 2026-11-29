@@ -13,6 +13,9 @@ export type AssessmentAdminType = 'QUIZ' | 'HOMEWORK' | 'COMPREHENSIVE_EXAM';
 
 export interface AssessmentAdminItem extends IBaseAdminAssessment {
   unitId: string;
+  curriculum?: CurriculumCode;
+  gradeLevel?: string;
+  term?: AcademicTermCode | 'ALL_TERMS';
   type?: AssessmentAdminType;
   xpReward?: number | null;
   passPercentage?: number;
@@ -22,6 +25,7 @@ export interface AssessmentAdminItem extends IBaseAdminAssessment {
   availableUntil?: string | null;
   isPublished?: boolean;
   isPlacementTest?: boolean;
+  isFree?: boolean;
 }
 
 export interface LectureAdminItem {

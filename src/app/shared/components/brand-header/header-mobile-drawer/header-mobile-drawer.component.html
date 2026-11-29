@@ -92,6 +92,40 @@
     </div>
   } @else {
     <div class="flex flex-col gap-2 text-xs font-bold">
+      <!-- Mobile Instant Role Switcher -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl border border-surface-border bg-surface-bg">
+        <button
+          type="button"
+          (click)="switchRoleRequested.emit('STUDENT')"
+          class="py-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer"
+          [class.bg-brand-gold]="authService.isStudent()"
+          [class.text-slate-950]="authService.isStudent()"
+          [class.text-text-secondary]="!authService.isStudent()"
+        >
+          {{ langService.isArabic() ? 'طالب' : 'Student' }}
+        </button>
+        <button
+          type="button"
+          (click)="switchRoleRequested.emit('PARENT')"
+          class="py-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer"
+          [class.bg-brand-gold]="authService.isParent()"
+          [class.text-slate-950]="authService.isParent()"
+          [class.text-text-secondary]="!authService.isParent()"
+        >
+          {{ langService.isArabic() ? 'ولي أمر' : 'Parent' }}
+        </button>
+        <button
+          type="button"
+          (click)="switchRoleRequested.emit('SUPER_ADMIN')"
+          class="py-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer"
+          [class.bg-brand-gold]="authService.isSuperAdmin()"
+          [class.text-slate-950]="authService.isSuperAdmin()"
+          [class.text-text-secondary]="!authService.isSuperAdmin()"
+        >
+          {{ langService.isArabic() ? 'معلمة' : 'Teacher' }}
+        </button>
+      </div>
+
       @if (activePortal(); as portal) {
         <a
           [routerLink]="portal.route"

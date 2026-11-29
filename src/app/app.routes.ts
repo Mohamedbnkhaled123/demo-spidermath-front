@@ -33,11 +33,28 @@ export const routes: Routes = [
   },
   {
     path: 'parent-login',
-    loadComponent: () =>
-      import('./features/auth/login-page/login-page.component').then(
-        m => m.LoginPageComponent
-      ),
-    title: 'تسجيل دخول ولي الأمر | Spider Math Platform'
+    redirectTo: 'login',
+    pathMatch: 'full'
+  },
+  {
+    path: 'auth/login',
+    redirectTo: 'login',
+    pathMatch: 'full'
+  },
+  {
+    path: 'auth/register',
+    redirectTo: 'login',
+    pathMatch: 'full'
+  },
+  {
+    path: 'register',
+    redirectTo: 'login',
+    pathMatch: 'full'
+  },
+  {
+    path: 'admin-portal',
+    redirectTo: 'login',
+    pathMatch: 'full'
   },
   {
     path: 'placement-test',
@@ -49,11 +66,8 @@ export const routes: Routes = [
   },
   {
     path: 'complete-profile',
-    loadComponent: () =>
-      import(
-        './features/guest-portal/student-profile-completion/student-profile-completion.component'
-      ).then(m => m.StudentProfileCompletionComponent),
-    title: 'Complete Student Profile | استكمال بيانات الطالب'
+    redirectTo: 'login',
+    pathMatch: 'full'
   },
   {
     path: 'pending-device-approval',

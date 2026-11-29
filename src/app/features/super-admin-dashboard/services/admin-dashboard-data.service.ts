@@ -192,76 +192,105 @@ export class AdminDashboardDataService {
               hasAssessment: !!(l.hasAssessment || l.linked_assessment_id),
               assessmentId: l.linked_assessment_id || l.assessmentId || null
             })),
-            assessments: (cRes.data.assessments || []).map((a: any) => {
-              let fromIso: string | null = null;
-              let untilIso: string | null = null;
-              try {
-                if (a.available_from || a.availableFrom) {
-                  const d = new Date(a.available_from || a.availableFrom);
-                  fromIso = !isNaN(d.getTime()) ? d.toISOString() : null;
-                }
-                if (a.available_until || a.availableUntil) {
-                  const d = new Date(a.available_until || a.availableUntil);
-                  untilIso = !isNaN(d.getTime()) ? d.toISOString() : null;
-                }
-              } catch {}
-              return {
-                id: a._id || a.id,
-                unitId,
-                lectureId: a.lecture_id
-                  ? (a.lecture_id._id || a.lecture_id).toString()
-                  : a.lectureId || null,
-                titleAr: a.title_ar || a.titleAr || '',
-                titleEn: a.title_en || a.titleEn || a.title_ar || a.titleAr || '',
-                type: a.assessment_type || a.type || 'QUIZ',
-                calculatorType:
-                  a.graph_calculator || a.calculator_mode || a.calculatorType || 'NONE',
-                durationMinutes: a.time_limit_minutes || a.duration_minutes || 20,
-                isMultiModule: !!(a.is_multi_module ?? a.isMultiModule),
-                module1TimeMinutes: a.module_1_time_minutes ?? a.module1TimeMinutes ?? 35,
-                module2TimeMinutes: a.module_2_time_minutes ?? a.module2TimeMinutes ?? 35,
-                passPercentage: a.pass_percentage ?? a.passPercentage ?? 60,
-                maxAttempts:
-                  a.max_attempts ??
-                  a.maxAttempts ??
-                  ((a.assessment_type || a.type) === 'HOMEWORK' ? 5 : 3),
-                availableFrom: fromIso,
-                availableUntil: untilIso,
-                isScheduled: !!(fromIso || untilIso),
-                isPublished: a.is_published !== undefined ? !!a.is_published : true,
-                isPlacementTest: !!(a.is_placement_test ?? a.isPlacementTest),
-                xpReward: a.xp_reward ?? a.xpReward ?? null,
-                referenceSheetUrl: a.reference_sheet_url || a.referenceSheetUrl || null,
-                extractionSource: mapBackendExtractionSource(
-                  a.extraction_source || a.extractionSource
-                ),
-                requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
-                submissionsCount: a.submissions_count || 0,
-                questions: (a.questions || []).map((q: any, idx: number) => ({
-                  id: q._id || `q_${idx}`,
-                  order: q.order_index || q.order || idx + 1,
-                  type:
-                    q.question_type === 'ESSAY_PHOTO' || q.question_type === 'ESSAY'
-                      ? 'ESSAY'
-                      : q.question_type === 'INPUT_TEXT'
-                        ? 'INPUT_TEXT'
-                        : 'MCQ',
-                  textAr: q.question_text || q.text_ar || q.textAr || '',
-                  questionImageUrl: q.question_image_url || q.questionImageUrl || null,
-                  options: q.options || [],
-                  correctOptionIndex: q.correct_option_index ?? 0,
-                  acceptedAnswers: q.accepted_answers || q.acceptedAnswers || [],
-                  points: q.points || 5,
-                  moduleIndex: (q.module_index as 1 | 2) || (q.moduleIndex as 1 | 2) || 1,
-                  explanationAr: q.model_answer_text || q.explanation_ar || q.explanationAr || '',
-                  youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null
-                }))
-              };
-            })
+            assessments: (cRes.data.assessments || []).map((a: any) => this.mapAssessmentDoc(a, unitId))
           };
         }),
         catchError(() => of(null))
       );
+  }
+
+  /**
+   * Fetches all grade-level assessments (General Quizzes & Placement Tests) across terms
+   * for the selected curriculum + grade. Term filtering for General Quizzes happens in UI
+   * while Placement Tests remain visible across terms.
+   */
+  fetchGradeAssessments(
+    curriculum: CurriculumCode,
+    gradeLevel: string
+  ): Observable<AssessmentAdminItem[] | null> {
+    const params = `curriculum=${encodeURIComponent(curriculum)}&gradeLevel=${encodeURIComponent(gradeLevel)}`;
+    return this.http.get<{ success: boolean; data: any[] }>(`/api/v1/admin/assessments?${params}`).pipe(
+      map((res) => {
+        if (!Array.isArray(res?.data)) return null;
+        return res.data
+          .map((a: any) => this.mapAssessmentDoc(a))
+          .filter((a) => !a.unitId || !!a.isPlacementTest);
+      }),
+      catchError(() => of(null))
+    );
+  }
+
+  private mapAssessmentDoc(a: any, fallbackUnitId = ''): AssessmentAdminItem {
+    let fromIso: string | null = null;
+    let untilIso: string | null = null;
+    try {
+      if (a.available_from || a.availableFrom) {
+        const d = new Date(a.available_from || a.availableFrom);
+        fromIso = !isNaN(d.getTime()) ? d.toISOString() : null;
+      }
+      if (a.available_until || a.availableUntil) {
+        const d = new Date(a.available_until || a.availableUntil);
+        untilIso = !isNaN(d.getTime()) ? d.toISOString() : null;
+      }
+    } catch {}
+
+    const rawUnitId = a.unit_package_id
+      ? (a.unit_package_id._id || a.unit_package_id).toString()
+      : a.unitId || fallbackUnitId || '';
+
+    return {
+      id: a._id ? a._id.toString() : a.id || '',
+      unitId: rawUnitId,
+      lectureId: a.lecture_id
+        ? (a.lecture_id._id || a.lecture_id).toString()
+        : a.lectureId || null,
+      curriculum: a.curriculum,
+      gradeLevel: a.grade_level || a.gradeLevel,
+      term: a.academic_term || a.term,
+      titleAr: a.title_ar || a.titleAr || a.title_en || a.titleEn || a.title || '',
+      titleEn: a.title_en || a.titleEn || a.title_ar || a.titleAr || a.title || '',
+      type: a.assessment_type || a.type || 'QUIZ',
+      calculatorType: a.graph_calculator || a.calculator_mode || a.calculatorType || 'NONE',
+      durationMinutes: a.time_limit_minutes || a.duration_minutes || a.durationMinutes || 20,
+      isMultiModule: !!(a.is_multi_module ?? a.isMultiModule),
+      module1TimeMinutes: a.module_1_time_minutes ?? a.module1TimeMinutes ?? 35,
+      module2TimeMinutes: a.module_2_time_minutes ?? a.module2TimeMinutes ?? 35,
+      passPercentage: a.pass_percentage ?? a.passPercentage ?? 60,
+      maxAttempts:
+        a.max_attempts ??
+        a.maxAttempts ??
+        ((a.assessment_type || a.type) === 'HOMEWORK' ? 5 : 3),
+      availableFrom: fromIso,
+      availableUntil: untilIso,
+      isScheduled: !!(fromIso || untilIso),
+      isPublished: a.is_published !== undefined ? !!a.is_published : true,
+      isPlacementTest: !!(a.is_placement_test ?? a.isPlacementTest),
+      isFree: !!(a.is_free ?? a.isFree),
+      xpReward: a.xp_reward ?? a.xpReward ?? null,
+      referenceSheetUrl: a.reference_sheet_url || a.referenceSheetUrl || null,
+      extractionSource: mapBackendExtractionSource(a.extraction_source || a.extractionSource),
+      requiresTeacherReview: !!(a.requires_teacher_review ?? a.requiresTeacherReview),
+      submissionsCount: a.submissions_count || 0,
+      questions: (a.questions || []).map((q: any, idx: number) => ({
+        id: q._id ? q._id.toString() : q.id || `q_${idx}`,
+        order: q.order_index || q.order || idx + 1,
+        type:
+          q.question_type === 'ESSAY_PHOTO' || q.question_type === 'ESSAY'
+            ? 'ESSAY'
+            : q.question_type === 'INPUT_TEXT'
+              ? 'INPUT_TEXT'
+              : 'MCQ',
+        textAr: q.question_text || q.text_ar || q.textAr || '',
+        questionImageUrl: q.question_image_url || q.questionImageUrl || null,
+        options: q.options || [],
+        correctOptionIndex: q.correct_option_index ?? 0,
+        acceptedAnswers: q.accepted_answers || q.acceptedAnswers || [],
+        points: q.points || 5,
+        moduleIndex: (q.module_index as 1 | 2) || (q.moduleIndex as 1 | 2) || 1,
+        explanationAr: q.model_answer_text || q.explanation_ar || q.explanationAr || '',
+        youtubeSolutionUrl: q.youtube_solution_url || q.youtubeSolutionUrl || null
+      }))
+    };
   }
 
   fetchLeads(): Observable<LeadAdminItem[]> {

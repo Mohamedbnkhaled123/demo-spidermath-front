@@ -323,58 +323,10 @@
             </div>
 
             @for (asm of unit.assessments; track asm.id) {
-              <div class="p-3.5 sm:p-4 rounded-2xl border-[2.5px] border-brand-primary/50 bg-surface-card shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
-                <div class="space-y-1.5 min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    @if (asm.type === 'HOMEWORK') {
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1">
-                        <app-icon name="edit" [size]="11" />
-                        <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
-                      </span>
-                    } @else if (asm.type === 'COMPREHENSIVE_EXAM') {
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 flex items-center gap-1">
-                        <app-icon name="award" [size]="11" />
-                        <span>{{ langService.isArabic() ? 'امتحان شامل على الوحدة' : 'Unit Comprehensive Exam' }}</span>
-                      </span>
-                    } @else {
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1">
-                        <app-icon name="target" [size]="11" />
-                        <span>{{ langService.isArabic() ? 'كويز تقييمي تفاعلي' : 'Interactive Quiz' }}</span>
-                      </span>
-                    }
-
-                    @if (asm.xpReward !== null && asm.xpReward !== undefined) {
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">
-                        +{{ asm.xpReward }} XP
-                      </span>
-                    }
-
-                    <span class="text-[11px] font-mono text-text-muted">
-                      {{ asm.questions.length }} {{ langService.isArabic() ? 'أسئلة' : 'Q' }} • {{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}
-                    </span>
-                  </div>
-                  <h4 class="font-bold text-text-primary text-xs sm:text-sm break-words">{{ asm.titleAr }}</h4>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                  <button
-                    type="button"
-                    (click)="openAssessmentEditor(asm)"
-                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1 cursor-pointer"
-                  >
-                    <app-icon name="edit" [size]="13" />
-                    <span>{{ langService.isArabic() ? 'تعديل وإدارة الأسئلة' : 'Edit & Questions' }}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    (click)="deleteAssessment(unit, asm.id)"
-                    class="p-1.5 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                  >
-                    <app-icon name="trash" [size]="14" />
-                  </button>
-                </div>
-              </div>
+              <ng-container
+                [ngTemplateOutlet]="assessmentCard"
+                [ngTemplateOutletContext]="{ $implicit: asm, unit: unit }"
+              />
             } @empty {
               <div class="text-[11px] text-text-muted italic py-1">
                 {{ langService.isArabic() ? 'لا توجد امتحانات أو واجبات مرتبطة بهذه الوحدة بعد.' : 'No assessments or homework linked yet.' }}
@@ -397,6 +349,213 @@
       }
     }
   </div>
+
+  <!-- 2b. General Quizzes Section (Standalone Grade Quizzes) -->
+  <div
+    data-testid="general-quizzes-section"
+    class="p-4 sm:p-6 rounded-3xl spider-rim-glass-card shadow-sm space-y-4"
+  >
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b-2 border-surface-border">
+      <div class="space-y-0.5 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <app-icon name="target" [size]="18" className="text-brand-primary shrink-0" />
+          <h3 class="text-base sm:text-lg font-black text-text-primary">
+            {{ langService.isArabic() ? 'الكويزات العامة' : 'General Quizzes' }}
+          </h3>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
+            {{ generalQuizzes().length }}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted">
+          {{ langService.isArabic() ? 'كويزات وامتحانات عامة للصف غير مرتبطة بوحدة دراسية محددة.' : 'Grade-wide quizzes & exams not tied to a specific study unit.' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-testid="create-general-quiz-btn"
+        (click)="openCreateGeneralAssessmentModal()"
+        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
+      >
+        <app-icon name="plus" [size]="13" />
+        <span>{{ langService.isArabic() ? 'إضافة كويز عام' : 'Add General Quiz' }}</span>
+      </button>
+    </div>
+
+    <div class="space-y-2.5">
+      @for (asm of generalQuizzes(); track asm.id) {
+        <ng-container
+          [ngTemplateOutlet]="assessmentCard"
+          [ngTemplateOutletContext]="{ $implicit: asm, unit: null }"
+        />
+      } @empty {
+        <div class="p-6 text-center rounded-2xl border border-dashed border-surface-border bg-surface-bg/60 text-xs text-text-muted">
+          {{ langService.isArabic() ? 'لا توجد كويزات عامة لهذا الصف بعد.' : 'No general quizzes for this grade yet.' }}
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- 2c. Placement Test Section (Curriculum + Grade Scoped Across Terms) -->
+  <div
+    data-testid="placement-test-section"
+    class="p-4 sm:p-6 rounded-3xl spider-rim-glass-card border border-purple-500/25 shadow-sm space-y-4"
+  >
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b-2 border-surface-border">
+      <div class="space-y-0.5 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <app-icon name="award" [size]="18" className="text-purple-500 shrink-0" />
+          <h3 class="text-base sm:text-lg font-black text-text-primary">
+            {{ langService.isArabic() ? 'اختبار تحديد المستوى' : 'Placement Test' }}
+          </h3>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25">
+            {{ placementTests().length }}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted">
+          {{ langService.isArabic() ? 'مخصص للمنهج والصف الدراسي بغض النظر عن الترم، ويُربط بالصفحة الرئيسية لتحديد مستوى الطلاب.' : 'Scoped to Curriculum & Grade regardless of Term, and linked to the landing page for student placement.' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-testid="create-placement-test-btn"
+        (click)="openCreatePlacementTestModal()"
+        class="px-4 py-2 rounded-xl text-xs font-bold border border-purple-500/35 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
+      >
+        <app-icon name="plus" [size]="13" />
+        <span>{{ langService.isArabic() ? 'إنشاء اختبار تحديد مستوى' : 'Create Placement Test' }}</span>
+      </button>
+    </div>
+
+    <div class="space-y-2.5">
+      @for (asm of placementTests(); track asm.id) {
+        <ng-container
+          [ngTemplateOutlet]="assessmentCard"
+          [ngTemplateOutletContext]="{ $implicit: asm, unit: null }"
+        />
+      } @empty {
+        <div class="p-6 text-center rounded-2xl border border-dashed border-purple-500/25 bg-purple-500/5 text-xs text-text-muted">
+          {{ langService.isArabic() ? 'لا يوجد اختبار تحديد مستوى لهذا الصف بعد. اضغطي "إنشاء اختبار تحديد مستوى" للبدء.' : 'No placement test for this grade yet. Click "Create Placement Test" to get started.' }}
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Unified Assessment Card Template (DRY across Unit Assessments, General Quizzes & Placement Test) -->
+  <ng-template #assessmentCard let-asm let-unit="unit">
+    <div
+      data-testid="unified-assessment-card"
+      class="p-3.5 sm:p-4 rounded-2xl border-[2.5px] bg-surface-card shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+      [class.border-purple-500/50]="asm.isPlacementTest"
+      [class.border-brand-primary/50]="!asm.isPlacementTest"
+    >
+      <div class="space-y-1.5 min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          @if (asm.isPlacementTest) {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1">
+              <app-icon name="award" [size]="11" />
+              <span>{{ langService.isArabic() ? 'اختبار تحديد مستوى' : 'Placement Test' }}</span>
+            </span>
+          } @else if (asm.type === 'HOMEWORK') {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25 flex items-center gap-1">
+              <app-icon name="edit" [size]="11" />
+              <span>{{ langService.isArabic() ? 'واجب منزلي' : 'Homework' }}</span>
+            </span>
+          } @else if (asm.type === 'COMPREHENSIVE_EXAM') {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 flex items-center gap-1">
+              <app-icon name="award" [size]="11" />
+              <span>{{ unit ? (langService.isArabic() ? 'امتحان شامل على الوحدة' : 'Unit Comprehensive Exam') : (langService.isArabic() ? 'امتحان شامل عام' : 'General Comprehensive Exam') }}</span>
+            </span>
+          } @else {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1">
+              <app-icon name="target" [size]="11" />
+              <span>{{ langService.isArabic() ? 'كويز تقييمي تفاعلي' : 'Interactive Quiz' }}</span>
+            </span>
+          }
+
+          @if (asm.xpReward !== null && asm.xpReward !== undefined) {
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500">
+              +{{ asm.xpReward }} XP
+            </span>
+          }
+
+          <span class="text-[11px] font-mono text-text-muted">
+            {{ asm.questions.length }} {{ langService.isArabic() ? 'أسئلة' : 'Q' }} • {{ asm.durationMinutes }} {{ langService.isArabic() ? 'د' : 'min' }}
+          </span>
+
+          @if (asm.availableFrom || asm.availableUntil) {
+            <span
+              data-testid="assessment-schedule-badge"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25"
+              [title]="getScheduleTooltip(asm)"
+            >
+              <app-icon name="calendar" [size]="11" />
+              <span>{{ formatScheduleBadge(asm) }}</span>
+            </span>
+          }
+        </div>
+        <h4 class="font-bold text-text-primary text-xs sm:text-sm break-words">
+          {{ langService.isArabic() ? (asm.titleAr || asm.titleEn) : (asm.titleEn || asm.titleAr) }}
+        </h4>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        @if (asm.type !== 'HOMEWORK') {
+          <button
+            type="button"
+            data-testid="assessment-toggle-free-btn"
+            (click)="toggleAssessmentFree(asm, unit, $event)"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1 cursor-pointer"
+            [class.bg-emerald-500/10]="asm.isFree"
+            [class.text-emerald-600]="asm.isFree"
+            [class.dark:text-emerald-400]="asm.isFree"
+            [class.border-emerald-500/25]="asm.isFree"
+            [class.hover:bg-emerald-500/20]="asm.isFree"
+            [class.bg-surface-bg]="!asm.isFree"
+            [class.text-text-muted]="!asm.isFree"
+            [class.border-surface-border]="!asm.isFree"
+            [class.hover:border-brand-primary/40]="!asm.isFree"
+            [title]="asm.isFree ? (langService.isArabic() ? 'اضغط للتحويل إلى خاص' : 'Click to make private') : (langService.isArabic() ? 'اضغط للتحويل إلى مجاني' : 'Click to make free')"
+          >
+            <app-icon [name]="asm.isFree ? 'unlock' : 'lock'" [size]="12" />
+            <span>{{ asm.isFree ? (langService.isArabic() ? 'مجاني' : 'Free') : (langService.isArabic() ? 'خاص' : 'Private') }}</span>
+          </button>
+        }
+
+        <button
+          type="button"
+          data-testid="curriculum-assessment-preview-btn"
+          (click)="openAssessmentPreview(asm)"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold border border-surface-border bg-surface-bg hover:border-brand-primary hover:text-brand-primary text-text-secondary transition-all flex items-center gap-1 cursor-pointer"
+          [title]="langService.isArabic() ? 'معاينة التقييم كطالب' : 'Preview assessment as student'"
+        >
+          <app-icon name="eye" [size]="13" />
+          <span>{{ langService.isArabic() ? 'معاينة' : 'Preview' }}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="assessment-edit-btn"
+          (click)="openAssessmentEditor(asm)"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary transition-all flex items-center gap-1 cursor-pointer"
+        >
+          <app-icon name="edit" [size]="13" />
+          <span>{{ langService.isArabic() ? 'تعديل وإدارة الأسئلة' : 'Edit & Questions' }}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="assessment-delete-btn"
+          (click)="unit ? deleteAssessment(unit, asm.id) : deleteStandaloneAssessment(asm)"
+          class="p-1.5 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          [title]="langService.isArabic() ? 'حذف التقييم' : 'Delete assessment'"
+        >
+          <app-icon name="trash" [size]="14" />
+        </button>
+      </div>
+    </div>
+  </ng-template>
 
   <!-- 3. Unified Unit & Lecture Modals -->
   <app-unit-and-lecture-modals
@@ -423,9 +582,9 @@
     [isRefSheetActive]="isRefSheetActiveInCreateAssessment()"
     [isSaving]="isSavingCreateAssessment()"
     [errorMessage]="createErrorMessage()"
-    [subtitleText]="activeUnitForAssessment()?.titleAr || null"
+    [subtitleText]="createModalSubtitle()"
     [showScopeSelectors]="false"
-    [showPlacementToggle]="false"
+    [showPlacementToggle]="!activeUnitForAssessment()"
     [showXpReward]="true"
     [availableLectures]="activeUnitLectureOptions()"
     (formValueChange)="onCreateModalFormChange($event)"
@@ -443,7 +602,7 @@
   <app-assessment-editor-modal
     testIdVariant="curriculum"
     [showScopeSelectors]="false"
-    [showPlacementToggle]="false"
+    [showPlacementToggle]="!editorStore.activeAssessment()?.unitId && editorStore.activeAssessment()?.assessmentType !== 'HOMEWORK'"
     [showXpReward]="true"
     [availableLectures]="activeEditorLectureOptions()"
   />
